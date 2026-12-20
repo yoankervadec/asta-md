@@ -137,6 +137,13 @@ export const settingsSchema = z.object({
       'Scroll the editor along with the preview when you scroll the preview. Touching the ' +
         'editor (scrolling, clicking, typing) stops it following.'
     ),
+  'markdown.images.folder': z
+    .string()
+    .default('assets')
+    .describe(
+      'Where images pasted or dropped into a document are saved: a folder relative to ' +
+        "the document's (empty: beside the document), or an absolute path."
+    ),
   'markdown.preview.markEditorSelection': z
     .boolean()
     .default(true)

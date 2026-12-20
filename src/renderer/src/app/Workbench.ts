@@ -22,6 +22,7 @@ import { EditorLanguage } from '../editor/EditorLanguage'
 import { EditorOptions } from '../editor/EditorOptions'
 import { EditorScroller } from '../editor/EditorScroller'
 import { EditorStatus } from '../editor/EditorStatus'
+import { ImagePaster } from '../editor/ImagePaster'
 import { LinkFollower } from '../editor/LinkFollower'
 import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
@@ -60,6 +61,8 @@ export class Workbench {
   readonly editorScroller = new EditorScroller()
   /** Cmd+click on a link, and "Open Link". */
   readonly links: LinkFollower
+  /** Images pasted or dropped into the document. */
+  readonly images: ImagePaster
   readonly document: DocumentSession
   readonly environment: DocumentEnvironment
   readonly formatter: DocumentFormatter
@@ -97,8 +100,12 @@ export class Workbench {
     this.editorOptions = new EditorOptions(this.settings)
     this.editorStatus = new EditorStatus(initial.document.content)
     this.links = new LinkFollower(bridge, this.os)
-    // Components are written in Markdown documents only.
-    this.language = new EditorLanguage(initial.document.filePath, this.componentAssist.extension())
+    this.images = new ImagePaster(bridge)
+    // Components and images are for Markdown documents only.
+    this.language = new EditorLanguage(initial.document.filePath, [
+      this.componentAssist.extension(),
+      this.images.extension()
+    ])
     this.editor = new EditorController(initial.document.content, [
       ...baseExtensions(),
       this.language.extension(),
@@ -112,6 +119,7 @@ export class Workbench {
     this.language.attach(this.editor)
     this.componentAssist.attach(this.editor)
     this.links.attach(this.editor)
+    this.images.attach(this.editor)
     this.foldFrontMatterIfWanted()
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     // Save As under another extension changes the language.

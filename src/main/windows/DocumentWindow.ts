@@ -5,6 +5,7 @@ import { Emitter, type Disposable } from '@shared/events/Emitter'
 import type {
   DocumentInfo,
   DocumentSnapshot,
+  ImageFile,
   InitialWindowState,
   SaveResult,
   WindowState
@@ -12,6 +13,7 @@ import type {
 import { languageForPath, type LanguageId } from '@shared/languages/documentLanguage'
 import { uiScale } from '@shared/settings/fontSize'
 import type { Settings } from '@shared/settings/schema'
+import { saveImage } from '../documents/saveImage'
 import type { TextFileService } from '../documents/TextFileService'
 import type { ComponentFolder } from '../components/ComponentFolder'
 import type { EnvironmentService } from '../environments/EnvironmentService'
@@ -239,6 +241,33 @@ export class DocumentWindow implements AppWindow {
 
   // ---------------------------------------------------------------------------
   // Commands
+
+  /**
+   * Saves an image pasted or dropped into the document, in its image folder.
+   * The path to link to, relative to the document; null when not saved: the
+   * document has no file yet (the user is told), or writing failed (likewise).
+   */
+  async saveImage(image: ImageFile): Promise<string | null> {
+    if (!this.filePath) {
+      await dialog.showMessageBox(this.browserWindow, {
+        type: 'info',
+        message: 'Save the document first.',
+        detail: 'Pasted and dropped images are saved in a folder next to the document.'
+      })
+      return null
+    }
+    try {
+      const folder = this.environment.settings['markdown.images.folder']
+      return await saveImage(this.filePath, folder, image)
+    } catch (error) {
+      await dialog.showMessageBox(this.browserWindow, {
+        type: 'error',
+        message: `The image "${image.name}" could not be saved.`,
+        detail: error instanceof Error ? error.message : String(error)
+      })
+      return null
+    }
+  }
 
   /**
    * Shows a heading of the document, by its anchor. A page still loading gets

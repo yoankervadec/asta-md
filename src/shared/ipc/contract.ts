@@ -64,6 +64,15 @@ export interface PreviewText {
   readonly cursor: number | null
 }
 
+/** An image pasted or dropped into a document, to save next to it. */
+export interface ImageFile {
+  /** Its file name ("image.png" for a screenshot). */
+  readonly name: string
+  /** Its MIME type ("image/png"). */
+  readonly type: string
+  readonly data: Uint8Array
+}
+
 /** A place in the document's text, picked in its preview. */
 export interface SourceTarget {
   /** 0-based document line. */
@@ -198,6 +207,13 @@ export interface MainApi {
    * the document. Links to its own headings are followed by the editor itself.
    */
   'link:open': (href: string) => void
+  /**
+   * Save an image pasted or dropped into the document, in its image folder
+   * (markdown.images.folder). Returns the path to link to, relative to the
+   * document; null if it was not saved (the document has no file yet: the user
+   * is told).
+   */
+  'image:save': (image: ImageFile) => string | null
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }

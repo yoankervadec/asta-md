@@ -242,6 +242,7 @@ export class AstaApp {
     router.handle('recent:open', (window, path) => this.windows.openInWindow(window, path))
     const links = new LinkOpener({ openFile: (path) => this.windows.openFile(path) })
     router.handle('link:open', (window, href) => links.open(href, window))
+    router.handle('image:save', (window, image) => window.saveImage(image))
     router.handlePreview('preview:openLink', async (preview, href) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document
       if (document) await links.open(href, document)
