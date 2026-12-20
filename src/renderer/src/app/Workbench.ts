@@ -5,13 +5,16 @@ import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import { CommandBar } from '../commandBar/CommandBar'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
+import { ComponentCommands } from '../commands/ComponentCommands'
 import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { FormatCommands } from '../commands/FormatCommands'
 import { ViewCommands } from '../commands/ViewCommands'
+import { ComponentStore } from '../components/ComponentStore'
 import { DocumentSession } from '../document/DocumentSession'
 import { baseExtensions } from '../editor/baseExtensions'
+import { ComponentAssist } from '../editor/ComponentAssist'
 import { EditorController } from '../editor/EditorController'
 import { EditorOptions } from '../editor/EditorOptions'
 import { EditorStatus } from '../editor/EditorStatus'
@@ -39,6 +42,8 @@ export class Workbench {
   /** Which keys run which command; for shortcut labels in the UI. */
   readonly keybindingResolver: KeybindingResolver
   readonly settings: SettingsStore
+  readonly components: ComponentStore
+  readonly componentAssist: ComponentAssist
   readonly editorOptions: EditorOptions
   readonly editor: EditorController
   readonly editorStatus: EditorStatus
@@ -61,6 +66,8 @@ export class Workbench {
     this.commands = new CommandRegistry(bridge)
     this.settings = new SettingsStore(bridge, initial.settings)
     this.userStyles = new UserStyleController(bridge, initial.styles)
+    this.components = new ComponentStore(bridge, initial.components)
+    this.componentAssist = new ComponentAssist(this.components)
     this.window = new WindowStateStore(bridge, initial.window)
     this.layout = new WorkbenchLayout(this.settings)
 
@@ -77,9 +84,11 @@ export class Workbench {
       ...baseExtensions(),
       this.editorOptions.extension(),
       this.editorStatus.extension(),
+      this.componentAssist.extension(),
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
+    this.componentAssist.attach(this.editor)
     if (this.settings.current['editor.foldFrontMatter']) {
       const fold = foldFrontMatter(this.editor.state)
       if (fold) this.editor.apply(fold)
@@ -99,7 +108,8 @@ export class Workbench {
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter),
       new ViewCommands(this.commandBar, this.layout),
-      new EnvironmentCommands(this.environment, this.document, this.commandBar)
+      new EnvironmentCommands(this.environment, this.document, this.commandBar),
+      new ComponentCommands(bridge, this.components, this.componentAssist, this.commandBar)
     ])
 
     // Requests from the main process.

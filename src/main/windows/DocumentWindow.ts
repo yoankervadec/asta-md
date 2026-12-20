@@ -12,6 +12,7 @@ import type {
 } from '@shared/ipc/contract'
 import type { Settings } from '@shared/settings/schema'
 import type { TextFileService } from '../documents/TextFileService'
+import type { ComponentFolder } from '../components/ComponentFolder'
 import type { EnvironmentService } from '../environments/EnvironmentService'
 import { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
@@ -31,6 +32,7 @@ export interface DocumentWindowDeps {
   readonly settings: SettingsService
   readonly styles: UserStyleService
   readonly environments: EnvironmentService
+  readonly components: ComponentFolder
 }
 
 export interface DocumentWindowOptions {
@@ -118,6 +120,7 @@ export class DocumentWindow {
         this.renderer.emit('settings:changed', settings)
         this.renderer.emit('styles:changed', this.environment.styles)
         this.renderer.emit('environment:changed', this.environment.info)
+        this.renderer.emit('components:changed', this.environment.components)
       })
     )
     this.updateRepresentation()
@@ -161,7 +164,8 @@ export class DocumentWindow {
       window: this.windowState,
       settings: this.environment.settings,
       styles: this.environment.styles,
-      environment: this.environment.info
+      environment: this.environment.info,
+      components: this.environment.components
     }
     // Keep the content for a renderer reload during development only.
     if (!is.dev) this.initialContent = ''

@@ -72,6 +72,24 @@ function scalar(raw: string): string {
   return value.replace(/\s+#.*$/, '').trim()
 }
 
+/** A document cut in two: the YAML between the fences, and everything after them. */
+export interface FrontMatterSplit {
+  /** The YAML text, without fences; empty when there is no front matter. */
+  readonly yaml: string
+  /** The rest of the document. */
+  readonly body: string
+  /** Offset of the body in the document. */
+  readonly bodyFrom: number
+}
+
+/** Separates the front matter (if the document has one) from the body. */
+export function splitFrontMatter(text: string): FrontMatterSplit {
+  const block = findBlock(text)
+  if (!block) return { yaml: '', body: text, bodyFrom: 0 }
+  const yaml = block.body.map((line) => line.text).join('\n')
+  return { yaml, body: text.slice(block.close.next), bodyFrom: block.close.next }
+}
+
 /** The value of a top-level key, or undefined when absent or empty. */
 export function readFrontMatterValue(text: string, key: string): string | undefined {
   const block = findBlock(text)

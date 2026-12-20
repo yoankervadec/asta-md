@@ -41,7 +41,7 @@ export class EnvironmentService {
   async create(name: string): Promise<Environment> {
     if (!isValidEnvironmentName(name)) throw new Error(`Invalid environment name "${name}"`)
     const directory = this.directoryOf(name)
-    await mkdir(directory, { recursive: true })
+    await mkdir(join(directory, 'components'), { recursive: true })
     // 'wx' never overwrites a file the user already has.
     const keep = (): undefined => undefined
     await Promise.all([

@@ -195,6 +195,18 @@ export const Commands = defineCommands({
     category: 'Environment'
   },
 
+  // Components
+  goToComponent: {
+    id: 'asta.components.goTo',
+    title: 'Go to Component...',
+    category: 'Component'
+  },
+  revealComponentsFolder: {
+    id: 'asta.components.revealFolder',
+    title: 'Show Components Folder',
+    category: 'Component'
+  },
+
   // Preferences
   openSettingsJson: {
     id: 'workbench.action.openSettingsJson',

@@ -13,6 +13,9 @@ src/
                    each line is), format/ (MarkdownFormatter and its passes),
                    table/ (MarkdownTable model, TableEditor for Tab/Enter editing)
     text/          TextDiff (text -> minimal edits), displayWidth
+    components/    Custom components: ComponentDefinition (one file), ComponentSet (what
+                   a document can use), ComponentCallParser, Template, ComponentExpander,
+                   ComponentDocument (whole-document checks, completion context)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
@@ -26,6 +29,7 @@ src/
     environments/  EnvironmentService (the environments folder), Environment (one of
                    them), WindowEnvironment (which one a window uses, effective
                    settings and styles), folderEnvironment (.asta.json lookup and writing)
+    components/    ComponentFolder (a components/ folder, read and reloaded live)
     settings/      SettingsService (settings.json)
     styles/        UserStyleService (editor.css), templates
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
@@ -42,6 +46,7 @@ src/
                    tableCommands (finds the table at the cursor, applies TableEditor)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
+    components/    ComponentStore (the ComponentSet this document can use)
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
@@ -68,19 +73,19 @@ first, the features of the second.
 
 ### Roadmap
 
-| Feature                                                                   | Status                                    |
-| ------------------------------------------------------------------------- | ----------------------------------------- |
-| One window per file                                                       | Done                                      |
-| Collapsible sections on headings                                          | Done (`editor/folding.ts`)                |
-| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)           |
-| Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                       |
-| Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                      |
-| Preview, opened by a command                                              | To do                                     |
-| Custom CSS for the preview, reloaded live                                 | To do                                     |
-| Spelling in French and English                                            | Partial: native checker, system languages |
-| Grammar in French and English                                             | To do                                     |
-| Custom components with properties (e.g. a header reused across documents) | To do                                     |
-| Environments: document types with their own settings and components       | Settings and CSS done; components to do   |
+| Feature                                                                   | Status                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------ |
+| One window per file                                                       | Done                                       |
+| Collapsible sections on headings                                          | Done (`editor/folding.ts`)                 |
+| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)            |
+| Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                        |
+| Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                       |
+| Preview, opened by a command                                              | To do                                      |
+| Custom CSS for the preview, reloaded live                                 | To do                                      |
+| Spelling in French and English                                            | Partial: native checker, system languages  |
+| Grammar in French and English                                             | To do                                      |
+| Custom components with properties (e.g. a header reused across documents) | Partial: shared model done (`components/`) |
+| Environments: document types with their own settings and components       | Settings and CSS done; components to do    |
 
 Design with the unfinished items in mind: components will need one model shared by
 the editor and the preview, and spelling and grammar will need a per-document language.
@@ -205,12 +210,13 @@ Option+letter bindings are matched separately, because those keys type character
 ## Environments
 
 An environment is a named kind of document ("lecture", "journal") with its own
-settings and stylesheet (and, later, components). Each one is a folder:
+settings, stylesheet and (soon) components (see Components below). Each one is a folder:
 
 ```
 <app data>/environments/lecture/
   settings.json   overrides on top of the global settings.json
   editor.css      applied after the global editor.css
+  components/     replaces global components of the same name
 ```
 
 **Which environment a document uses.** `env: lecture` in its front matter; otherwise
@@ -234,6 +240,99 @@ and rewrites that line when "Change Environment..." picks another one.
 (`SettingsResolver.resolveOverrides`): invalid values are dropped and reported, so the
 global value applies. Names are restricted to letters, digits, spaces, `-` and `_`,
 since they are folder names.
+
+## Components
+
+A component is a reusable piece of Markdown or HTML with parameters, a much simpler
+take on a React component. Each one is a file named after it:
+
+```
+<app data>/components/Header.md                         global
+<app data>/environments/lecture/components/Header.html  replaces it in "lecture"
+```
+
+The extension sets the language of the body. Names are PascalCase: the capital
+letter is what tells `<Header />` (a component) from `<header>` (HTML).
+
+**A component file** has optional YAML front matter, then the template:
+
+```markdown
+---
+description: Course header
+params:
+  title: # required
+  date: '' # default value
+  teacher: { default: '{{ doc.author }}', description: Who teaches }
+---
+
+<style>
+  .course { border-bottom: 1px solid; }
+</style>
+<header class="course" style="color: {{ color }}"><h1>{{ title }}</h1></header>
+```
+
+Slots are `{{ param }}`, `{{ doc.key }}` (the document's front matter, empty when
+absent) and `{{ children }}`, and nothing more: no expressions, conditions or loops.
+Values are HTML-escaped in `.html` components and inserted as written in `.md` ones.
+Styles live in the component file: inline `style` attributes, which can use slots,
+and `<style>` blocks, which are taken out of the body and added to the page once,
+however many times the component is used. There is no separate CSS file.
+
+**Using one** in a document:
+
+```markdown
+<Header title="Thermodynamics" date="2026-01-12" />
+
+<Exercise level="2">
+Compute the **entropy**.
+</Exercise>
+```
+
+`ComponentCallParser` finds calls, skipping code and HTML comments with the shared
+Markdown parser. A bare attribute (`compact`) means `"true"`. `ComponentSet.check`
+reports unknown components, missing required parameters and unknown attributes. The
+editor's diagnostics will use it too.
+
+**Expansion** (`ComponentExpander`, for the preview and exports) takes a
+`MarkdownRenderer` so that it stays independent of any particular renderer. A Markdown
+component's output is spliced into the text and read again, so it can call other
+components. An HTML component's output must not go through the Markdown renderer,
+which would read its indentation as code and stop at its blank lines. It is left as a
+placeholder word and put back after rendering. The children of an HTML component are
+rendered to HTML before they are inserted. A problem never stops the expansion: that
+part renders empty and is reported, at its place in the document or at the call that
+produced it.
+
+**Loading.** In main, a `ComponentFolder` reads one `components/` folder and reloads
+it live: the global folder (created on first launch) and one per `Environment`
+(created with the environment; an older environment's folder is picked up once
+it exists, because the parent folder is watched too). Problems in a file go to the
+terminal when its text changes, as for `settings.json`. `WindowEnvironment` layers
+the two (`layerComponentSources`) and sends the files themselves, not parsed
+objects, in the initial state and with `components:changed`. The renderer's
+`ComponentStore` parses them into a `ComponentSet`.
+
+**In the editor** (`editor/ComponentAssist.ts`):
+
+- **Completion.** Component names after `<` and a capital letter, or after a lone
+  `<` with Ctrl+Space. At the end of a line, the whole tag is inserted, with the
+  required parameters and the cursor in the first one's quotes. Inside a tag, the
+  parameters not yet given are offered.
+- **Diagnostics.** Unknown components, missing or unknown parameters, and unclosed
+  tags are underlined, with the message on hover. They are checked again when a
+  component file changes. An unknown name is only a warning, and a malformed tag is
+  reported only for a known component, because `List<String>` in prose is not a
+  mistake. For the same reason, the expander shows an unknown tag as it was typed.
+- **"Go to Component..."** opens the file of the component under the cursor, or of
+  one picked from a list. Main opens it (`components:open`), the environment's
+  first. **"Show Components Folder"** reveals the global folder.
+
+The logic that decides things is pure and tested in `shared/components/ComponentDocument.ts`;
+`ComponentAssist` only adapts it to CodeMirror. Completion is turned on in
+`baseExtensions`, before the KeybindingService's keymap, so that while a menu is open
+its keys (Enter, arrows, Escape) take precedence.
+
+**Still to do:** the preview will call the expander.
 
 ## User stylesheet
 

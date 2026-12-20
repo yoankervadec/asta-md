@@ -9,7 +9,9 @@ import { CommandService, type CommandContribution } from '../commands/CommandSer
 import { FileCommands } from '../commands/FileCommands'
 import { SettingsCommands } from '../commands/SettingsCommands'
 import { WindowCommands } from '../commands/WindowCommands'
+import { ComponentCommands } from '../commands/ComponentCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
+import { ComponentFolder } from '../components/ComponentFolder'
 import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
@@ -35,6 +37,7 @@ export class AstaApp {
   private settings!: SettingsService
   private styles!: UserStyleService
   private environments!: EnvironmentService
+  private components!: ComponentFolder
   private windows!: WindowManager
 
   private ready = false
@@ -81,14 +84,20 @@ export class AstaApp {
     this.settings = new SettingsService(join(userData, 'settings.json'))
     this.styles = new UserStyleService(userData)
     this.environments = new EnvironmentService(join(userData, 'environments'))
-    await Promise.all([this.settings.initialize(), this.styles.initialize()])
+    this.components = new ComponentFolder(join(userData, 'components'), 'components', true)
+    await Promise.all([
+      this.settings.initialize(),
+      this.styles.initialize(),
+      this.components.initialize()
+    ])
 
     this.windows = new WindowManager({
       platform: this.platform,
       files: this.files,
       settings: this.settings,
       styles: this.styles,
-      environments: this.environments
+      environments: this.environments,
+      components: this.components
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
 
@@ -97,7 +106,8 @@ export class AstaApp {
       new FileCommands(this.windows),
       new WindowCommands(),
       new SettingsCommands(this.windows, this.settings, this.styles),
-      new EnvironmentCommands(this.windows, this.environments)
+      new EnvironmentCommands(this.windows, this.environments),
+      new ComponentCommands(this.components)
     ])
     this.installMenu()
 
@@ -124,6 +134,12 @@ export class AstaApp {
     router.handle('document:setEnvironment', (window, name) =>
       window.environment.setDocumentName(name)
     )
+    router.handle('components:open', async (window, name) => {
+      const path = window.environment.componentPath(name)
+      if (!path) return false
+      await this.windows.openFile(path)
+      return true
+    })
     router.handle('environment:list', () => this.environments.list())
     router.handle('environment:create', async (_window, name) => {
       await this.environments.create(name)

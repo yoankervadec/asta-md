@@ -1,3 +1,4 @@
+import { autocompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
@@ -35,6 +36,11 @@ export function baseExtensions(): Extension[] {
       extensions: frontMatterSyntax
     }),
     highlighting(),
+
+    // Completion menus (component names and parameters: ComponentAssist). Here,
+    // before the KeybindingService's keymap, so that while a menu is open its keys
+    // (Enter, arrows, Escape) win; closed, they fall through to our bindings.
+    autocompletion({ icons: false }),
 
     search({ top: true }),
     highlightSelectionMatches(),

@@ -1,4 +1,5 @@
 import type { CommandId } from '../commands/commands'
+import type { ComponentSource } from '../components/ComponentDefinition'
 import type { OperatingSystem } from '../keybindings/KeySequence'
 import type { Settings } from '../settings/schema'
 
@@ -69,6 +70,8 @@ export interface InitialWindowState {
   readonly settings: Settings
   readonly styles: UserStyleSheets
   readonly environment: EnvironmentInfo
+  /** Effective component files: global, with the environment's replacing them by name. */
+  readonly components: readonly ComponentSource[]
 }
 
 export interface SaveOptions {
@@ -104,6 +107,11 @@ export interface MainApi {
    * its `.asta.json`. The document must have been saved.
    */
   'environment:setFolderDefault': (name: string | null) => void
+  /**
+   * Opens the file of a component this document can use (its environment's, or
+   * else the global one) in a window. False when there is no such component.
+   */
+  'components:open': (name: string) => boolean
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
@@ -123,6 +131,7 @@ export interface RendererEvents {
   'settings:changed': (settings: Settings) => void
   'environment:changed': (environment: EnvironmentInfo) => void
   'styles:changed': (styles: UserStyleSheets) => void
+  'components:changed': (components: readonly ComponentSource[]) => void
 }
 
 // ---------------------------------------------------------------------------

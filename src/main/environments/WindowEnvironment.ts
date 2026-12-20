@@ -1,8 +1,11 @@
+import type { ComponentSource } from '@shared/components/ComponentDefinition'
+import { layerComponentSources } from '@shared/components/ComponentSet'
 import { ENVIRONMENT_KEY } from '@shared/environments/environments'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
 import type { EnvironmentInfo, UserStyleSheets } from '@shared/ipc/contract'
 import { readFrontMatterValue } from '@shared/markdown/frontMatter'
 import type { Settings } from '@shared/settings/schema'
+import type { ComponentFolder } from '../components/ComponentFolder'
 import type { SettingsService } from '../settings/SettingsService'
 import type { UserStyleService } from '../styles/UserStyleService'
 import type { Environment } from './Environment'
@@ -13,11 +16,14 @@ export interface WindowEnvironmentDeps {
   readonly environments: EnvironmentService
   readonly settings: SettingsService
   readonly styles: UserStyleService
+  /** The global components folder. */
+  readonly components: ComponentFolder
 }
 
 /**
  * Which environment one window's document is in, and what that means for it:
- * the effective settings (global, then the environment's) and stylesheets.
+ * the effective settings (global, then the environment's), stylesheets and
+ * components.
  *
  * The name comes from the front matter (`env:`, reported by the renderer as the
  * user types) or else from the nearest `.asta.json`. The folder default is read
@@ -27,7 +33,7 @@ export interface WindowEnvironmentDeps {
  */
 export class WindowEnvironment {
   private readonly didChange = new Emitter<void>()
-  /** Settings, stylesheets or the environment itself changed. */
+  /** Settings, stylesheets, components or the environment itself changed. */
   readonly onDidChange = this.didChange.event
 
   private documentName: string | null
@@ -48,7 +54,8 @@ export class WindowEnvironment {
     this.effectiveSettings = deps.settings.settings
     this.subscriptions = [
       deps.settings.onDidChange(() => this.recompute()),
-      deps.styles.onDidChange(() => this.didChange.fire())
+      deps.styles.onDidChange(() => this.didChange.fire()),
+      deps.components.onDidChange(() => this.didChange.fire())
     ]
   }
 
@@ -72,6 +79,15 @@ export class WindowEnvironment {
 
   get styles(): UserStyleSheets {
     return { ...this.deps.styles.current, environment: this.environment?.css ?? '' }
+  }
+
+  get components(): readonly ComponentSource[] {
+    return layerComponentSources(this.deps.components.current, this.environment?.components ?? [])
+  }
+
+  /** The file of a component this document can use: its environment's first. */
+  componentPath(name: string): string | undefined {
+    return this.environment?.componentPath(name) ?? this.deps.components.pathOf(name)
   }
 
   setDocumentName(name: string | null): Promise<void> {

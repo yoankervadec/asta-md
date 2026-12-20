@@ -109,6 +109,33 @@ export const editorTheme = EditorView.theme({
     right: 'calc(var(--editor-padding) - 8px)'
   },
 
+  // Tooltips: completion (component names and parameters) and diagnostics on hover.
+  '.cm-tooltip': {
+    fontFamily: 'var(--ui-font)',
+    fontSize: '12px',
+    backgroundColor: 'var(--popover)',
+    color: 'var(--foreground)',
+    border: 'none',
+    borderRadius: '8px',
+    boxShadow: 'var(--shadow)',
+    overflow: 'hidden'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--ui-font)', padding: '4px' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '2px 8px', borderRadius: '5px' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--accent-soft)',
+    color: 'var(--foreground)'
+  },
+  '.cm-completionDetail': { color: 'var(--muted)', fontStyle: 'normal', marginLeft: '8px' },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '600' },
+  '.cm-tooltip.cm-completionInfo': {
+    padding: '6px 10px',
+    whiteSpace: 'pre-line',
+    maxWidth: '320px'
+  },
+  '.cm-tooltip-lint': { padding: '2px' },
+  '.cm-diagnostic': { padding: '4px 8px', borderLeftWidth: '3px' },
+
   '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
   '.cm-searchMatch-selected': { backgroundColor: 'var(--match-selected)' },
   '.cm-selectionMatch': { backgroundColor: 'var(--match)' }
