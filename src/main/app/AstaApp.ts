@@ -19,6 +19,7 @@ import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
 import { IpcRouter } from '../ipc/IpcRouter'
+import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
 import { SettingsService } from '../settings/SettingsService'
@@ -87,9 +88,17 @@ export class AstaApp {
     // zoom: true stops the helper from discarding Cmd+- and Cmd+Shift+= (its guard
     // against Electron's page zoom): they are Asta's font size keys. Asta's menu has
     // no zoom roles, so the page itself never zooms.
-    app.on('browser-window-created', (_event, window) =>
-      optimizer.watchWindowShortcuts(window, { zoom: true })
+    const contextMenus = new ContextMenus(
+      this.platform.createContextMenuBuilder(),
+      async (webContents, word) =>
+        (await this.windows
+          .fromWebContents(webContents)
+          ?.renderer.request('spelling:suggestions', word)) ?? []
     )
+    app.on('browser-window-created', (_event, window) => {
+      optimizer.watchWindowShortcuts(window, { zoom: true })
+      contextMenus.attach(window)
+    })
     DocumentResourceProtocol.handle()
 
     const userData = app.getPath('userData')

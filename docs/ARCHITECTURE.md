@@ -26,7 +26,8 @@ src/
                    (either), WindowManager, pages (loading a page), windowLayout (where
                    windows go)
     commands/      CommandService + command contributions (File, Window, Settings)
-    menu/          MenuBuilder (abstract) + Mac / Windows subclasses
+    menu/          MenuBuilder (abstract) + Mac / Windows subclasses; ContextMenus (the
+                   right-click menu) and ContextMenuBuilder, likewise per OS
     platform/      Platform interface + Mac / Windows implementations
     ipc/           IpcRouter (renderer -> main), RendererConnection (main -> renderer)
     documents/     TextFileService (atomic writes)

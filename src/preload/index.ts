@@ -1,8 +1,9 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron'
 import type { AstaBridge } from '@shared/ipc/bridge'
 import {
   RPC_REQUEST_CHANNEL,
   RPC_RESPONSE_CHANNEL,
+  type RendererApi,
   type RpcRequest,
   type RpcResponse
 } from '@shared/ipc/contract'
@@ -10,12 +11,17 @@ import {
 /**
  * Preload: the only code with access to both Electron IPC and the page.
  * It stays deliberately thin and generic; all channel typing comes from
- * shared/ipc/contract.ts, so new messages never require changes here.
+ * shared/ipc/contract.ts, so new messages never require changes here, except
+ * the few only the preload can answer (below).
  */
 
 type RpcHandler = (...args: unknown[]) => unknown
 
 const rpcHandlers = new Map<string, RpcHandler>()
+
+/** Requests answered here rather than by the page: they need Electron's renderer APIs. */
+const SPELLING_SUGGESTIONS: keyof RendererApi = 'spelling:suggestions'
+rpcHandlers.set(SPELLING_SUGGESTIONS, (word) => webFrame.getWordSuggestions(String(word)))
 
 ipcRenderer.on(RPC_REQUEST_CHANNEL, async (_event, request: RpcRequest) => {
   const handler = rpcHandlers.get(request.channel)

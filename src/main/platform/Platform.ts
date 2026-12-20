@@ -1,6 +1,7 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
 import type { MenuBuilder, MenuBuilderDeps } from '../menu/MenuBuilder'
 
 /**
@@ -30,6 +31,9 @@ export interface Platform {
   setTitleBarHeight(window: BrowserWindow, height: number): void
 
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder
+
+  /** The right-click menu, worded and arranged as the OS does it. */
+  createContextMenuBuilder(): ContextMenuBuilder
 }
 
 /** Height of the custom title bar drawn by the renderer, in pixels. */

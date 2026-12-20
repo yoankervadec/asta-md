@@ -1,7 +1,9 @@
 import { nativeTheme, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
 import type { MenuBuilder, MenuBuilderDeps } from '../menu/MenuBuilder'
+import { WindowsContextMenuBuilder } from '../menu/WindowsContextMenuBuilder'
 import { WindowsMenuBuilder } from '../menu/WindowsMenuBuilder'
 import { TITLE_BAR_HEIGHT, type Platform } from './Platform'
 
@@ -43,5 +45,9 @@ export class WindowsPlatform implements Platform {
 
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder {
     return new WindowsMenuBuilder(deps)
+  }
+
+  createContextMenuBuilder(): ContextMenuBuilder {
+    return new WindowsContextMenuBuilder()
   }
 }

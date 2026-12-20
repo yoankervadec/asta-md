@@ -144,6 +144,11 @@ export interface RendererApi {
   'document:getText': () => string
   /** Run a renderer command (Save, Undo...), e.g. from a native menu click. */
   'command:execute': (id: CommandId) => void
+  /**
+   * Spelling suggestions for a word, from the page's spell checker. Answered by the
+   * preload (only it can reach webFrame), in every window, not by the page.
+   */
+  'spelling:suggestions': (word: string) => string[]
 }
 
 /** Main -> renderer, fire and forget. */

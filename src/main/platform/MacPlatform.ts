@@ -1,5 +1,7 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
+import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
+import { MacContextMenuBuilder } from '../menu/MacContextMenuBuilder'
 import { MacMenuBuilder } from '../menu/MacMenuBuilder'
 import type { MenuBuilder, MenuBuilderDeps } from '../menu/MenuBuilder'
 import { TITLE_BAR_HEIGHT, type Platform } from './Platform'
@@ -51,5 +53,9 @@ export class MacPlatform implements Platform {
 
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder {
     return new MacMenuBuilder(deps)
+  }
+
+  createContextMenuBuilder(): ContextMenuBuilder {
+    return new MacContextMenuBuilder()
   }
 }
