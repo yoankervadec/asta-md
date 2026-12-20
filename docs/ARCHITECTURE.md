@@ -12,7 +12,9 @@ src/
     markdown/      Markdown parser (same as the editor's), MarkdownStructure (what
                    each line is), format/ (MarkdownFormatter and its passes),
                    table/ (MarkdownTable model, TableEditor for Tab/Enter editing),
-                   list/ (ListEditor: Tab/Shift+Tab nest and unnest list items)
+                   list/ (ListEditor: Tab/Shift+Tab nest and unnest list items),
+                   headingSlug (GitHub-style heading anchors)
+    links/         LinkTarget: where a link goes (a heading, the web, a file)
     text/          TextDiff (text -> minimal edits), displayWidth, LineIndex (offset -> line)
     languages/     documentLanguage: a document's language (Markdown, JSON, CSS) from its
                    file name
@@ -22,7 +24,10 @@ src/
                    MappedText (expanded text that knows its document lines)
     preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
                    (where a document's images are), ScrollMap (scroll sync: a line <->
-                   a height in the page), sourceMarkers (the line markers in its HTML)
+                   a height in the page), sourceMarkers (the line markers in its HTML),
+                   matchEnds (what a preview update can keep)
+    syntax/        tokenClasses (the tok-* classes of highlighted code), CodeHighlighter
+                   (the preview's code blocks, with the editor's parsers)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
@@ -36,7 +41,10 @@ src/
                    right-click menu) and ContextMenuBuilder, likewise per OS
     platform/      Platform interface + Mac / Windows implementations
     ipc/           IpcRouter (renderer -> main), RendererConnection (main -> renderer)
-    documents/     TextFileService (atomic writes)
+    documents/     TextFileService (atomic writes), saveImage (pasted and dropped images)
+    links/         LinkOpener (follows a document's links: browser, Asta, other apps)
+    export/        DocumentExporter (Export as HTML and PDF), ExportPage (the preview
+                   page, hidden, rendering a document once for export)
     files/         WatchedTextFile (user files created from a template, reloaded live)
     environments/  EnvironmentService (the environments folder), Environment (one of
                    them), WindowEnvironment (which one a window uses, effective
@@ -63,7 +71,9 @@ src/
                    listCommands (same for lists and ListEditor), markdownSyntax,
                    EditorLanguage (the document's language, in a Compartment),
                    EditorScroller (where the editor is scrolled to, as a line, and
-                   following the preview)
+                   following the preview), outline (headings), reveal (taking the
+                   cursor somewhere), links + LinkFollower (Cmd+click), ImagePaster,
+                   writingModes (typewriter, focus), wordCount (prose only)
     shortcuts/     ShortcutCatalog (every shortcut, by category, filtered),
                    ShortcutSheet (the Keyboard Shortcuts overlay)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
@@ -72,11 +82,12 @@ src/
     preview/       PreviewSync (editor side: the text, and scrolling both ways, while a
                    preview is open); PreviewPage (the preview page's composition root),
                    PreviewView, PreviewScroller (follows the editor, reports its own
-                   scrolling)
+                   scrolling), CursorMarker (the editor's cursor block), markedBlocks
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
     window/        WindowStateStore (always on top...)
+    notice/        Notice: a short message that goes away by itself
     base/          Store<T> + useStore(): how services feed React; ScrollGlide (smooth
                    scrolling toward a moving target)
     ui/            React components (thin: they read stores and run commands)
@@ -104,7 +115,7 @@ first, the features of the second.
 | ------------------------------------------------------------------------- | ----------------------------------------- |
 | One window per file                                                       | Done                                      |
 | Collapsible sections on headings                                          | Done (`editor/folding.ts`)                |
-| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)           |
+| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`syntax/tokenClasses.ts`)           |
 | Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                       |
 | Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                      |
 | Preview, opened by a command                                              | Done (`preview.css`, Preview below)       |
@@ -473,9 +484,55 @@ through places in the text rather than pixels. Each way has its setting:
   scroll keys, a click) stops it following until the editor scrolls again, and
   makes it report its place (`ScrollMap.positionAt`, the inverse) once a frame.
 
+**Updates.** Each text update renders the whole text again (components, then
+markdown-it: about 30 ms for 3,600 lines), but `PreviewView.show` replaces only
+the top-level blocks that changed: `matchEnds` keeps what the old and new page
+share at their start and end (compared without line markers), and kept blocks
+get their markers' new line numbers in place. Typing in a paragraph then lays out
+about 1 ms instead of 22 ms; adding a block still moves everything below it
+(about 20 ms). Kept images and open `<details>` stay as they are.
+
+**The editor's cursor.** `CursorMarker` draws a bar (`.asta-cursor-bar`) in the
+left margin beside the innermost block holding the cursor's line, and gives that
+block's elements `asta-cursor-block` (setting `markdown.preview.markEditorSelection`).
+The bar lives in the scroller, beside the document, so `:first-child` rules are
+untouched. `PreviewSync` sends the line when it changes (`preview:setCursor`), or
+with the next text once the text changed, so it always refers to the text shown.
+
+**Back to the editor.** A double-click sends the line under the mouse
+(`ScrollMap.lineAt`), the word and the text before it (`preview:revealInEditor`);
+main focuses the document (setting `markdown.preview.doubleClickToSwitchToEditor`),
+and the editor puts the cursor on that word (`positionOfLine`, looking at nearby
+lines: a wrapped paragraph maps to its lines in proportion).
+
+**Links.** Headings get GitHub-style ids (`headingIds`, `HeadingSlugger`). A click on
+`#anchor` glides the preview there (the editor follows); every other link goes to
+main (`preview:openLink`, `LinkOpener`), as from the editor.
+
+**Code blocks.** `CodeHighlighter` colours fenced code with the editor's parsers
+(`@codemirror/language-data`) and classes (`tokenClasses`), so code looks the
+same in both windows and `styles/syntax-tokens.css` colours both. Parsers load on
+demand and rendering cannot wait: a block in a language not loaded yet renders
+plain, and the page renders again once its parser is there (`onDidLoad`). The
+last 200 highlighted blocks are kept, so typing elsewhere parses no code again.
+A block with no language, or an unknown one, stays plain.
+
+**Export.** Export as HTML and Export as PDF (File menu) start from one standalone
+page, made by the preview page itself so an export looks like the preview:
+`DocumentExporter` opens it hidden (`ExportPage`), with `export` in its initial
+state. The page renders once, waits for its code parsers, and sends back
+(`preview:exported`) its content without line markers, inside every stylesheet it
+uses as text (built-in, components', the user's: `stylesText`), its images from disk
+embedded as data: URLs (`preview:readImage`, by the resource protocol's rules; web
+images stay links). The page allows no script, as the preview. HTML writes that
+page, which follows the reader's light or dark scheme; PDF prints it from a hidden
+window with scripts off, its dark rules left out (paper is light), on
+`markdown.export.pdf.pageSize`, with 0.75 in margins. `preview-export` on the root
+lets the page flow instead of scrolling in a frame, and `@media print` in
+preview.css makes it white and full width; a user's preview.css can restyle both.
+
 **Not yet:** an image changed on disk may keep its old look until the preview is
-reopened (the page caches it). Each text update re-renders the whole page (about
-70 ms for 3,600 lines, mostly parsing and layout); a DOM diff would cut that.
+reopened (the page caches it).
 
 ## Windows
 
@@ -514,6 +571,37 @@ Windows port).
   `params.dictionarySuggestions` is always empty on macOS (Electron 44 and 45),
   so main asks the page (`spelling:suggestions`, answered by the preload with
   `webFrame.getWordSuggestions`).
+- **Go to Heading** (Cmd+Shift+O). The headings from the syntax tree, in the command
+  bar, indented (`QuickPickItem.indent`), the cursor's section highlighted
+  (`active`). `revealPosition` opens folds and scrolls; before the editor is
+  mounted, the scroll waits for it (`EditorController.applyAndScroll`).
+- **Links.** Cmd+click (Ctrl+click on Windows; Alt+click adds cursors) follows the
+  link under the mouse, underlined while the key is held (`links.ts`): inline,
+  reference (to its definition), autolinks, bare URLs. "Open Link" does the same at
+  the cursor. `#anchor` moves the cursor to that heading (same slugs as the
+  preview); main does the rest (`link:open`): web links in the browser, Markdown,
+  text, JSON and CSS files in Asta (at their `#anchor` heading, sent with the
+  initial state to a window still loading), other files in their app, a missing
+  file beeps. Other schemes (`javascript:`) go nowhere. Not yet: path and heading
+  suggestions after `](`.
+- **Images.** Pasted or dropped images are saved by main (`image:save`,
+  `saveImage`) in `markdown.images.folder` (default `assets`, relative to the
+  document), never overwriting (`name-1.png`); a screenshot gets a dated name. A
+  drop becomes a paragraph of its own (`asParagraph`). A document never saved is
+  asked to be saved first. Pasting a URL over a selection makes a link
+  (CodeMirror's Markdown mode does it).
+- **Typewriter and focus modes** (`editor.typewriterMode`, `editor.focusMode`,
+  View menu). Typewriter: edits and keyboard moves add a centring
+  `scrollIntoView` (a click does not), with 45vh of space above and below the
+  text. Focus: lines outside the cursor's block (paragraph, heading, code block,
+  table...) fade while the editor has focus (`--focus-mode-dim`). Both are
+  `SettingToggle`s, like Word Wrap: the command flips the setting for the window
+  until the setting itself changes.
+- **Word count.** Prose only (`countProse`: no front matter, code, HTML tags, link
+  destinations or list numbers), the selection's too ("5 of 30 words"), with
+  characters and reading time (230 words a minute) in the tooltip and in the
+  "Word Count" notice (`Notice`), for when the status bar is hidden. Elisions
+  ("l'ete") count as one word, as in Word; French counters often make it two.
 - **JSON and CSS documents.** The language comes from the file extension
   (`languageForPath`, shared with main: no preview outside Markdown). The context
   key `editorLangId` turns Markdown-only features off elsewhere. JSON uses the
@@ -531,7 +619,10 @@ component `<style>` blocks sit in a `components` layer between the two: a compon
 can restyle the built-in look, and `preview.css` can restyle a component. CodeMirror's
 own parts (cursor, selection, find bar) are styled in `editor/theme.ts` from CSS
 variables, so users restyle them by setting variables. Token classes (`tok-heading1`,
-`tok-link`...) come from `editor/highlighting.ts` and are a public API: rename with care.
+`tok-link`...) come from `shared/syntax/tokenClasses.ts` and are a public API: rename
+with care. The preview's code blocks use them too, with the same `--syntax-*`
+variables; a variable set in `editor.css` does not reach the preview, so a theme sets
+it in both.
 
 ## Settings file
 
