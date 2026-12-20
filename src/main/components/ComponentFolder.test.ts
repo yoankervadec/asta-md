@@ -25,14 +25,44 @@ async function open(create = false): Promise<ComponentFolder> {
   return folder
 }
 
-/** Resolves on the folder's next change (file watching is asynchronous). */
-function nextChange(target: ComponentFolder): Promise<void> {
+/** Resolves true on the folder's next change, false if none comes within `timeoutMs`. */
+function nextChange(target: ComponentFolder, timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const dispose = target.onDidChange(() => {
+    const timer = setTimeout(() => {
       dispose()
-      resolve()
+      resolve(false)
+    }, timeoutMs)
+    const dispose = target.onDidChange(() => {
+      clearTimeout(timer)
+      dispose()
+      resolve(true)
     })
   })
+}
+
+/**
+ * Makes a change on disk (`act`) and waits for the folder to report it, until `seen()` holds.
+ *
+ * Why not make the change once and wait: Node's fs.watch has no "ready" event, and on
+ * macOS a watcher is not live when watch() returns. libuv runs one FSEvents stream per
+ * process on its own thread, and rebuilds it whenever a watcher starts or closes; what
+ * happens on disk meanwhile is never reported. A test that writes right after
+ * initialize(), within milliseconds of the previous test closing its watchers, can
+ * lose its write, and no wait is long enough. So the change is made again whenever a
+ * wait for its event ends without it: once the stream is live, the next one is seen.
+ */
+async function untilSeen(
+  target: ComponentFolder,
+  act: () => Promise<void>,
+  seen: () => boolean
+): Promise<void> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const changed = nextChange(target, 500)
+    await act()
+    await changed
+    if (seen()) return
+  }
+  throw new Error('The folder never reported the change.')
 }
 
 const names = (target: ComponentFolder): string[] => target.current.map((s) => s.name)
@@ -79,9 +109,11 @@ describe('ComponentFolder', () => {
     const target = await open(true)
     expect(target.current).toEqual([])
 
-    const changed = nextChange(target)
-    await writeFile(join(root, 'components', 'Tag.html'), '<b>{{ label }}</b>')
-    await changed
+    await untilSeen(
+      target,
+      () => writeFile(join(root, 'components', 'Tag.html'), '<b>{{ label }}</b>'),
+      () => names(target).length > 0
+    )
     expect(names(target)).toEqual(['Tag'])
   })
 
@@ -89,10 +121,17 @@ describe('ComponentFolder', () => {
     const target = await open()
     expect(target.current).toEqual([])
 
-    const changed = nextChange(target)
-    await mkdir(join(root, 'components'))
-    await writeFile(join(root, 'components', 'Late.md'), 'late')
-    await changed
+    // The parent watcher only sees the folder itself, so a retry creates it anew.
+    const directory = join(root, 'components')
+    await untilSeen(
+      target,
+      async () => {
+        await rm(directory, { recursive: true, force: true })
+        await mkdir(directory)
+        await writeFile(join(directory, 'Late.md'), 'late')
+      },
+      () => names(target).length > 0
+    )
     expect(names(target)).toEqual(['Late'])
   })
 })

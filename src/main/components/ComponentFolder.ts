@@ -80,24 +80,26 @@ export class ComponentFolder {
     }
   }
 
-  /** Watches the folder while it exists; after it is deleted, waits for the parent to see it again. */
-  private watchFolder(exists: boolean): void {
-    if (!exists) {
-      this.folderWatcher?.close()
-      this.folderWatcher = undefined
-      return
-    }
+  /**
+   * Watches the folder while it exists; after it is deleted, waits for the parent to see it again.
+   * Called before listing the folder, so a file added between the listing and the watch is not missed.
+   */
+  private watchFolder(): void {
     if (this.folderWatcher) return
     try {
       this.folderWatcher = watch(this.directory, () => this.scheduleReload())
       this.folderWatcher.on('error', () => {
-        this.folderWatcher?.close()
-        this.folderWatcher = undefined
+        this.unwatchFolder()
         this.scheduleReload()
       })
     } catch {
-      // Gone between the listing and now: the parent watcher will tell.
+      // No folder (yet): the parent watcher will tell when it appears.
     }
+  }
+
+  private unwatchFolder(): void {
+    this.folderWatcher?.close()
+    this.folderWatcher = undefined
   }
 
   private scheduleReload(): void {
@@ -106,9 +108,11 @@ export class ComponentFolder {
   }
 
   private async reload(): Promise<void> {
+    if (this.disposed) return
+    this.watchFolder()
     const files = await this.list()
     if (this.disposed) return
-    this.watchFolder(files !== undefined)
+    if (files === undefined) this.unwatchFolder()
     const { sources, fileNames } = await this.read(files ?? [])
     if (this.disposed) return
     this.fileNames = fileNames
