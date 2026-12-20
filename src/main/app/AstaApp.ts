@@ -8,7 +8,9 @@ import { CommandService, type CommandContribution } from '../commands/CommandSer
 import { FileCommands } from '../commands/FileCommands'
 import { SettingsCommands } from '../commands/SettingsCommands'
 import { WindowCommands } from '../commands/WindowCommands'
+import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { TextFileService } from '../documents/TextFileService'
+import { EnvironmentService } from '../environments/EnvironmentService'
 import { IpcRouter } from '../ipc/IpcRouter'
 import { createPlatform } from '../platform/createPlatform'
 import { SettingsService } from '../settings/SettingsService'
@@ -30,6 +32,7 @@ export class AstaApp {
   private readonly commands = new CommandService()
   private settings!: SettingsService
   private styles!: UserStyleService
+  private environments!: EnvironmentService
   private windows!: WindowManager
 
   private ready = false
@@ -75,13 +78,15 @@ export class AstaApp {
     const userData = app.getPath('userData')
     this.settings = new SettingsService(join(userData, 'settings.json'))
     this.styles = new UserStyleService(userData)
+    this.environments = new EnvironmentService(join(userData, 'environments'))
     await Promise.all([this.settings.initialize(), this.styles.initialize()])
 
     this.windows = new WindowManager({
       platform: this.platform,
       files: this.files,
       settings: this.settings,
-      styles: this.styles
+      styles: this.styles,
+      environments: this.environments
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
 
@@ -89,7 +94,8 @@ export class AstaApp {
     this.registerCommands([
       new FileCommands(this.windows),
       new WindowCommands(),
-      new SettingsCommands(this.windows, this.settings, this.styles)
+      new SettingsCommands(this.windows, this.settings, this.styles),
+      new EnvironmentCommands(this.windows, this.environments)
     ])
     this.installMenu()
 
@@ -113,6 +119,15 @@ export class AstaApp {
       window.save(snapshot, options.saveAs)
     )
     router.handle('document:setDirty', (window, dirty) => window.setDirty(dirty))
+    router.handle('document:setEnvironment', (window, name) =>
+      window.environment.setDocumentName(name)
+    )
+    router.handle('environment:list', () => this.environments.list())
+    router.handle('environment:create', async (_window, name) => {
+      await this.environments.create(name)
+      // Windows already naming it were showing it as missing.
+      await Promise.all(this.windows.all().map((w) => w.environment.refresh()))
+    })
     router.handle('command:execute', (window, id) => this.commands.execute(id, { window }))
   }
 

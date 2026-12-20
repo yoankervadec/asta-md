@@ -42,6 +42,29 @@ const ELECTRON_KEY_NAMES: Record<string, string> = {
   pagedown: 'PageDown'
 }
 
+/** VS Code key name -> label shown in the UI, for keys whose label differs. */
+const MAC_KEY_LABELS: Record<string, string> = {
+  up: '\u2191',
+  down: '\u2193',
+  left: '\u2190',
+  right: '\u2192',
+  enter: '\u21a9',
+  escape: '\u238b',
+  backspace: '\u232b',
+  delete: '\u2326',
+  tab: '\u21e5',
+  space: 'Space',
+  pageup: 'PgUp',
+  pagedown: 'PgDn'
+}
+
+const OTHER_KEY_LABELS: Record<string, string> = {
+  ...ELECTRON_KEY_NAMES,
+  escape: 'Esc',
+  pageup: 'PgUp',
+  pagedown: 'PgDn'
+}
+
 /** VS Code key name -> CodeMirror key name, for keys whose names differ. */
 const CODEMIRROR_KEY_NAMES: Record<string, string> = {
   up: 'ArrowUp',
@@ -101,6 +124,22 @@ export class KeyChord {
     return parts.join('+')
   }
 
+  /** Label for the UI: "\u21e7\u2318P" on macOS, "Ctrl+Shift+P" elsewhere. */
+  toLabel(os: OperatingSystem): string {
+    const m = this.modifiers
+    if (os === 'mac') {
+      const key = MAC_KEY_LABELS[this.key] ?? this.key.toUpperCase()
+      // macOS order: Control, Option, Shift, Command.
+      return [m.ctrl && '\u2303', m.alt && '\u2325', m.shift && '\u21e7', m.meta && '\u2318', key]
+        .filter(Boolean)
+        .join('')
+    }
+    const key = OTHER_KEY_LABELS[this.key] ?? this.key.toUpperCase()
+    return [m.ctrl && 'Ctrl', m.alt && 'Alt', m.shift && 'Shift', m.meta && 'Win', key]
+      .filter(Boolean)
+      .join('+')
+  }
+
   /**
    * CodeMirror key name, e.g. "Shift-Meta-s". Modifiers are explicit (never "Mod")
    * because the rule already says which key to use on which OS.
@@ -143,6 +182,11 @@ export class KeySequence {
    */
   toAccelerator(os: OperatingSystem): string | undefined {
     return this.isChord ? undefined : this.chords[0].toAccelerator(os)
+  }
+
+  /** Label for the UI, chords separated by a space: "\u2318K \u23180". */
+  toLabel(os: OperatingSystem): string {
+    return this.chords.map((c) => c.toLabel(os)).join(' ')
   }
 
   /** CodeMirror supports sequences natively: chords separated by spaces. */

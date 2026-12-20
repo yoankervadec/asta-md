@@ -12,6 +12,8 @@ import type {
 } from '@shared/ipc/contract'
 import type { Settings } from '@shared/settings/schema'
 import type { TextFileService } from '../documents/TextFileService'
+import type { EnvironmentService } from '../environments/EnvironmentService'
+import { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
 import type { Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
@@ -28,6 +30,7 @@ export interface DocumentWindowDeps {
   readonly files: TextFileService
   readonly settings: SettingsService
   readonly styles: UserStyleService
+  readonly environments: EnvironmentService
 }
 
 export interface DocumentWindowOptions {
@@ -46,6 +49,10 @@ export interface DocumentWindowOptions {
 export class DocumentWindow {
   readonly browserWindow: BrowserWindow
   readonly renderer: RendererConnection
+  /** The document's environment: decides this window's effective settings and styles. */
+  readonly environment: WindowEnvironment
+  /** Settled once the environment is known, before the renderer gets its state. */
+  private readonly environmentReady: Promise<void>
 
   private readonly didChangePath = new Emitter<{ oldPath: string | null; newPath: string }>()
   /** Fired when the user asks to open a file dropped on the window. */
@@ -88,7 +95,8 @@ export class DocumentWindow {
       minHeight: 200,
       ...options.position,
       show: false,
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
+      // Same as --background in workbench.css, so the window never flashes.
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#fcfcfb',
       ...deps.platform.windowChrome(),
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -100,13 +108,17 @@ export class DocumentWindow {
     })
     this.renderer = new RendererConnection(this.browserWindow.webContents)
 
-    this.applySettings(deps.settings.settings)
+    this.environment = new WindowEnvironment(deps, this.filePath, options.content)
+    this.environmentReady = this.environment.refresh()
+    this.applySettings(this.environment.settings)
     this.subscriptions.push(
-      deps.settings.onDidChange((settings) => {
+      this.environment.onDidChange(() => {
+        const settings = this.environment.settings
         this.applySettings(settings)
         this.renderer.emit('settings:changed', settings)
-      }),
-      deps.styles.onDidChange((styles) => this.renderer.emit('styles:changed', styles))
+        this.renderer.emit('styles:changed', this.environment.styles)
+        this.renderer.emit('environment:changed', this.environment.info)
+      })
     )
     this.updateRepresentation()
     this.wireWindowEvents()
@@ -141,13 +153,15 @@ export class DocumentWindow {
     return { alwaysOnTop: this.alwaysOnTop }
   }
 
-  getInitialState(): InitialWindowState {
+  async getInitialState(): Promise<InitialWindowState> {
+    await this.environmentReady
     const state: InitialWindowState = {
       os: this.deps.platform.os,
       document: { ...this.info, content: this.initialContent },
       window: this.windowState,
-      settings: this.deps.settings.settings,
-      styles: this.deps.styles.current
+      settings: this.environment.settings,
+      styles: this.environment.styles,
+      environment: this.environment.info
     }
     // Keep the content for a renderer reload during development only.
     if (!is.dev) this.initialContent = ''
@@ -178,7 +192,7 @@ export class DocumentWindow {
 
   setAlwaysOnTop(on: boolean): void {
     this.alwaysOnTop = on
-    this.applySettings(this.deps.settings.settings)
+    this.applySettings(this.environment.settings)
     this.renderer.emit('window:stateChanged', this.windowState)
     this.didChangeWindowState.fire(this.windowState)
   }
@@ -230,6 +244,7 @@ export class DocumentWindow {
     if (oldPath === newPath) return
     this.filePath = newPath
     this.updateRepresentation()
+    void this.environment.setFilePath(newPath)
     this.didChangePath.fire({ oldPath, newPath })
   }
 
@@ -254,6 +269,8 @@ export class DocumentWindow {
     const contents = win.webContents
 
     win.once('ready-to-show', () => win.show())
+    // .asta.json files or environment folders may have changed while away.
+    win.on('focus', () => void this.environment.refresh())
 
     win.on('close', (event) => {
       if (this.closeConfirmed || !this.dirty) return
@@ -264,6 +281,7 @@ export class DocumentWindow {
     win.on('closed', () => {
       this.renderer.dispose()
       for (const dispose of this.subscriptions) dispose()
+      this.environment.dispose()
       this.didClose.fire()
     })
 

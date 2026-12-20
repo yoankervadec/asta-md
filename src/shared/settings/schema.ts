@@ -65,7 +65,33 @@ export const settingsSchema = z.object({
     .min(0)
     .max(200)
     .default(24)
-    .describe('Space around the text, in pixels.')
+    .describe('Space around the text, in pixels.'),
+  'editor.maxWidth': z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .default(0)
+    .describe(
+      'Maximum width of the text column, in characters, centred in the window. 0 uses the full width.'
+    ),
+  'editor.renderLineHighlight': z
+    .enum(['line', 'none'])
+    .default('line')
+    .describe('Softly highlight the line the cursor is on (hidden while text is selected).'),
+  'editor.cursorBlinking': z
+    .enum(['smooth', 'blink', 'solid'])
+    .default('smooth')
+    .describe('How the cursor blinks: fades in and out, switches on and off, or stays on.'),
+  'editor.scrollBeyondLastLine': z
+    .boolean()
+    .default(true)
+    .describe('Let the last line scroll up to the top of the window.'),
+
+  'workbench.statusBar.visible': z
+    .boolean()
+    .default(true)
+    .describe('Show the status bar at the bottom of the window.')
 })
 
 export type Settings = z.infer<typeof settingsSchema>

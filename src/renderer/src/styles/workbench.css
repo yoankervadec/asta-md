@@ -13,17 +13,26 @@
   :root {
     color-scheme: light dark;
 
-    --background: #ffffff;
+    /* A warm off-white page; the bars are a shade darker. */
+    --background: #fcfcfb;
     --foreground: #1d1d1f;
+    --chrome: #f5f5f3;
+    --popover: #ffffff;
     --muted: rgb(0 0 0 / 45%);
-    --border: rgb(0 0 0 / 10%);
+    --border: rgb(0 0 0 / 9%);
     --hover: rgb(0 0 0 / 6%);
+    --active-line: rgb(0 0 0 / 3.5%);
     --selection: rgb(0 122 255 / 22%);
-    --caret: #007aff;
+    --selection-inactive: rgb(0 0 0 / 9%);
+    --accent: #007aff;
+    --accent-soft: rgb(0 122 255 / 12%);
+    --caret: var(--accent);
+    --shadow: 0 8px 28px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 8%);
     --match: rgb(255 196 0 / 30%);
     --match-selected: rgb(255 150 0 / 45%);
 
     --title-bar-height: 36px;
+    --status-bar-height: 24px;
     /* Room left for the OS window buttons; set per OS below. */
     --title-bar-inset-start: 0px;
     --title-bar-inset-end: 0px;
@@ -35,6 +44,7 @@
     --editor-font-size: 14px;
     --editor-line-height: 1.6;
     --editor-padding: 24px;
+    --editor-max-width: 100000px;
     --fold-gutter-width: 16px;
   }
 
@@ -42,11 +52,17 @@
     :root {
       --background: #1e1e1e;
       --foreground: #e6e6e6;
+      --chrome: #252525;
+      --popover: #2c2c2c;
       --muted: rgb(255 255 255 / 45%);
-      --border: rgb(255 255 255 / 12%);
+      --border: rgb(255 255 255 / 10%);
       --hover: rgb(255 255 255 / 8%);
+      --active-line: rgb(255 255 255 / 4%);
       --selection: rgb(10 132 255 / 35%);
-      --caret: #0a84ff;
+      --selection-inactive: rgb(255 255 255 / 12%);
+      --accent: #0a84ff;
+      --accent-soft: rgb(10 132 255 / 22%);
+      --shadow: 0 8px 28px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 6%);
       --match: rgb(255 196 0 / 22%);
       --match-selected: rgb(255 150 0 / 40%);
     }
@@ -88,6 +104,11 @@
     height: 100%;
   }
 
+  /* Background windows: quieter bars, greyed selection (as macOS does). */
+  [data-window-focused='false'] {
+    --selection: var(--selection-inactive);
+  }
+
   /* -------------------------------------------------------------- Title bar */
 
   .title-bar {
@@ -97,9 +118,17 @@
     align-items: center;
     height: var(--title-bar-height);
     padding: 0 calc(var(--title-bar-inset-end) + 8px) 0 calc(var(--title-bar-inset-start) + 8px);
+    background: var(--chrome);
+    /* The edge appears once text scrolls underneath. */
+    border-bottom: 1px solid transparent;
+    transition: border-color 160ms ease;
     -webkit-app-region: drag;
     user-select: none;
     font-size: 13px;
+  }
+
+  .title-bar[data-edge='true'] {
+    border-bottom-color: var(--border);
   }
 
   .title-bar__title {
@@ -107,15 +136,26 @@
     grid-column: 1 / -1;
     grid-row: 1;
     justify-self: center;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     max-width: 60%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--muted);
+    font-weight: 500;
+    color: var(--foreground);
+    opacity: 0.85;
+    transition: opacity 160ms ease;
   }
 
+  /* Unsaved changes. */
   .title-bar__edited {
-    opacity: 0.8;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
   }
 
   .title-bar__actions {
@@ -123,6 +163,13 @@
     grid-row: 1;
     display: flex;
     gap: 4px;
+    transition: opacity 160ms ease;
+  }
+
+  [data-window-focused='false'] .title-bar__title,
+  [data-window-focused='false'] .title-bar__actions,
+  [data-window-focused='false'] .status-bar {
+    opacity: 0.5;
   }
 
   .title-bar__button {
@@ -137,7 +184,10 @@
     background: transparent;
     color: var(--muted);
     opacity: 0;
-    transition: opacity 120ms ease;
+    transition:
+      opacity 120ms ease,
+      background-color 120ms ease,
+      color 120ms ease;
   }
 
   .title-bar:hover .title-bar__button,
@@ -151,8 +201,22 @@
     color: var(--foreground);
   }
 
-  .pin-button[aria-pressed='true'] {
-    color: var(--caret);
+  .pin-button[aria-pressed='true'],
+  .pin-button[aria-pressed='true']:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Tilted when off; stands upright, with a little bounce, when pinned. */
+  .pin-button__pin {
+    transform-box: view-box;
+    transform-origin: 8px 8px;
+    transform: rotate(45deg);
+    transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .pin-button[aria-pressed='true'] .pin-button__pin {
+    transform: rotate(0deg);
   }
 
   /* ----------------------------------------------------------------- Editor */
@@ -160,5 +224,234 @@
   .editor-host {
     flex: 1;
     min-height: 0;
+  }
+
+  /*
+   * Thin scrollbars on Windows and Linux. macOS keeps its native overlay
+   * scrollbars, which already appear only while scrolling.
+   */
+  [data-os='windows'] ::-webkit-scrollbar,
+  [data-os='linux'] ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  [data-os='windows'] ::-webkit-scrollbar-thumb,
+  [data-os='linux'] ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    background-clip: padding-box;
+  }
+
+  [data-os='windows'] :hover::-webkit-scrollbar-thumb,
+  [data-os='linux'] :hover::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+  }
+
+  [data-os='windows'] ::-webkit-scrollbar-thumb:hover,
+  [data-os='linux'] ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted);
+  }
+
+  [data-os='windows'] ::-webkit-scrollbar-corner,
+  [data-os='linux'] ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* ------------------------------------------------------------- Status bar */
+
+  .status-bar {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--status-bar-height);
+    padding: 0 10px 0 4px;
+    background: var(--chrome);
+    border-top: 1px solid transparent;
+    transition:
+      border-color 160ms ease,
+      opacity 160ms ease;
+    user-select: none;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status-bar[data-edge='true'] {
+    border-top-color: var(--border);
+  }
+
+  .status-bar__start,
+  .status-bar__end {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .status-bar__start {
+    flex: 1;
+  }
+
+  .status-bar__end {
+    flex: none;
+  }
+
+  .status-bar__item {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .status-bar__accent {
+    color: var(--accent);
+  }
+
+  .status-bar__button {
+    display: grid;
+    place-items: center;
+    height: 18px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .status-bar__button:hover {
+    background: var(--hover);
+    color: var(--foreground);
+  }
+
+  .status-bar__command {
+    width: 20px;
+    margin-right: -6px;
+    padding: 0;
+  }
+
+  /* The environment's name: the one coloured word in the bar. */
+  .status-bar__environment {
+    margin-inline: -4px;
+    font: inherit;
+    color: var(--accent);
+  }
+
+  /* Named in the document, but no such environment folder. */
+  .status-bar__environment[data-missing='true'] {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--border);
+  }
+
+  /* ------------------------------------------------------------ Command bar */
+
+  .command-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: min(440px, 100%);
+    height: 100%;
+    padding-left: 4px;
+  }
+
+  .command-bar__prompt {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+
+  .command-bar__input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 12px;
+  }
+
+  .command-bar__input::placeholder {
+    color: var(--muted);
+  }
+
+  /* Results open upward from the bottom-left corner. */
+  .command-bar__list {
+    position: absolute;
+    left: 6px;
+    bottom: calc(100% + 6px);
+    z-index: 10;
+    width: min(440px, calc(100vw - 12px));
+    max-height: min(296px, calc(100vh - var(--title-bar-height) - var(--status-bar-height) - 24px));
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    font-size: 12.5px;
+    color: var(--foreground);
+    animation: command-bar-in 140ms ease-out;
+  }
+
+  @keyframes command-bar-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  .command-bar__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 5px;
+    cursor: default;
+    white-space: nowrap;
+  }
+
+  .command-bar__item[aria-selected='true'] {
+    background: var(--accent-soft);
+  }
+
+  .command-bar__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .command-bar__category {
+    color: var(--muted);
+  }
+
+  .command-bar__match {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .command-bar__hint {
+    flex: none;
+    font: inherit;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .command-bar__empty {
+    padding: 6px 8px;
+    color: var(--muted);
   }
 }

@@ -73,6 +73,20 @@ describe('CodeMirror key names', () => {
   })
 })
 
+describe('UI labels', () => {
+  it('uses symbols on macOS, in the system order', () => {
+    expect(KeySequence.parse('cmd+shift+p').toLabel('mac')).toBe('\u21e7\u2318P')
+    expect(KeySequence.parse('alt+cmd+up').toLabel('mac')).toBe('\u2325\u2318\u2191')
+    expect(KeySequence.parse('cmd+k cmd+0').toLabel('mac')).toBe('\u2318K \u23180')
+  })
+
+  it('uses words elsewhere', () => {
+    expect(KeySequence.parse('ctrl+shift+p').toLabel('windows')).toBe('Ctrl+Shift+P')
+    expect(KeySequence.parse('escape').toLabel('linux')).toBe('Esc')
+    expect(KeySequence.parse('shift+alt+f').toLabel('windows')).toBe('Alt+Shift+F')
+  })
+})
+
 describe('DEFAULT_KEYBINDINGS', () => {
   it('parses on every OS, and every command exists', () => {
     for (const os of ['mac', 'windows', 'linux'] as const) {

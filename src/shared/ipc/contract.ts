@@ -36,19 +36,39 @@ export interface WindowState {
   readonly alwaysOnTop: boolean
 }
 
-/** User stylesheets, by id. Content is raw CSS. ("preview" joins in the preview phase.) */
+/**
+ * User stylesheets, by id, in the order they apply. Content is raw CSS.
+ * ("preview" joins in the preview phase.)
+ */
 export interface UserStyleSheets {
+  /** editor.css next to settings.json. */
   readonly editor: string
+  /** The document's environment's editor.css; empty without an environment. */
+  readonly environment: string
 }
 
 export type UserStyleSheetId = keyof UserStyleSheets
+
+/** The document's environment, and where its name came from. */
+export interface EnvironmentInfo {
+  /** null when the document has no environment. */
+  readonly name: string | null
+  /** `env:` in the front matter, or the nearest `.asta.json`. */
+  readonly source: 'document' | 'folder' | null
+  /** False when the name has no environment folder (a typo, or not created yet). */
+  readonly exists: boolean
+  /** The folder default, even when the front matter overrides it. */
+  readonly folderDefault: string | null
+}
 
 export interface InitialWindowState {
   readonly os: OperatingSystem
   readonly document: DocumentInfo & { readonly content: string }
   readonly window: WindowState
+  /** Effective settings: global, then the environment's. */
   readonly settings: Settings
   readonly styles: UserStyleSheets
+  readonly environment: EnvironmentInfo
 }
 
 export interface SaveOptions {
@@ -73,6 +93,12 @@ export interface MainApi {
   'window:getInitialState': () => InitialWindowState
   'document:save': (snapshot: DocumentSnapshot, options: SaveOptions) => SaveResult
   'document:setDirty': (dirty: boolean) => void
+  /** The `env:` value in the document's front matter changed (null: none). */
+  'document:setEnvironment': (name: string | null) => void
+  /** Names of the environments that exist, sorted. */
+  'environment:list': () => string[]
+  /** Creates an environment's folder and files (does nothing if it exists). */
+  'environment:create': (name: string) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
@@ -88,7 +114,9 @@ export interface RendererApi {
 export interface RendererEvents {
   'window:stateChanged': (state: WindowState) => void
   'document:saved': (event: DocumentSavedEvent) => void
+  /** Effective settings changed: settings.json, or the environment's. */
   'settings:changed': (settings: Settings) => void
+  'environment:changed': (environment: EnvironmentInfo) => void
   'styles:changed': (styles: UserStyleSheets) => void
 }
 

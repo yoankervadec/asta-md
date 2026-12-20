@@ -10,6 +10,12 @@ export interface ResolvedSettings {
   readonly problems: readonly SettingsProblem[]
 }
 
+/** Only the keys a file sets, all valid. For layers on top of other settings. */
+export interface ResolvedOverrides {
+  readonly overrides: Partial<Settings>
+  readonly problems: readonly SettingsProblem[]
+}
+
 /**
  * Turns raw parsed JSON into a complete, valid `Settings` object.
  *
@@ -21,13 +27,22 @@ export class SettingsResolver {
   private readonly shape = settingsSchema.shape
 
   resolve(raw: unknown, base: Settings = DEFAULT_SETTINGS): ResolvedSettings {
-    const problems: SettingsProblem[] = []
-    const settings: Record<string, unknown> = { ...base }
+    const { overrides, problems } = this.resolveOverrides(raw)
+    return { settings: { ...base, ...overrides }, problems }
+  }
 
-    if (raw === undefined || raw === null) return { settings: base, problems }
+  /**
+   * The valid values of `raw`, without defaults: what an environment's
+   * settings.json changes on top of the global settings.
+   */
+  resolveOverrides(raw: unknown): ResolvedOverrides {
+    const problems: SettingsProblem[] = []
+    const overrides: Record<string, unknown> = {}
+
+    if (raw === undefined || raw === null) return { overrides, problems }
     if (typeof raw !== 'object' || Array.isArray(raw)) {
       problems.push({ key: '', message: 'Settings must be a JSON object.' })
-      return { settings: base, problems }
+      return { overrides, problems }
     }
 
     for (const [key, value] of Object.entries(raw)) {
@@ -37,13 +52,13 @@ export class SettingsResolver {
       }
       const result = this.shape[key].safeParse(value)
       if (result.success) {
-        settings[key] = result.data
+        overrides[key] = result.data
       } else {
         const reason = result.error.issues.map((i) => i.message).join('; ')
-        problems.push({ key, message: `${reason} Using the default.` })
+        problems.push({ key, message: `${reason} Ignored.` })
       }
     }
-    return { settings: settings as Settings, problems }
+    return { overrides: overrides as Partial<Settings>, problems }
   }
 
   private isKnownKey(key: string): key is SettingKey {

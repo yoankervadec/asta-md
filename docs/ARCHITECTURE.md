@@ -23,15 +23,22 @@ src/
     ipc/           IpcRouter (renderer -> main), RendererConnection (main -> renderer)
     documents/     TextFileService (atomic writes)
     files/         WatchedTextFile (user files created from a template, reloaded live)
+    environments/  EnvironmentService (the environments folder), Environment (one of
+                   them), WindowEnvironment (which one a window uses, effective
+                   settings and styles), findFolderEnvironment (.asta.json lookup)
     settings/      SettingsService (settings.json)
     styles/        UserStyleService (editor.css), templates
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
   renderer/   The page: CodeMirror editor and React UI
-    app/           Workbench: composition root for one window
-    commands/      CommandRegistry + command contributions (Document, Editor, Format)
+    app/           Workbench: composition root for one window; WorkbenchLayout (which
+                   bars are shown)
+    commands/      CommandRegistry + command contributions (Document, Editor, Format, View)
+    commandBar/    CommandBar (what the bar lists and runs), fuzzyMatch
     document/      DocumentSession: name, path, dirty state
+    environment/   DocumentEnvironment: reports and edits `env:` in the front matter
     editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
-                   folding, EditorOptions (runtime options), custom editing commands,
+                   folding, currentLine, EditorOptions (runtime options), EditorStatus
+                   (cursor, words, scroll: feeds the bars), custom editing commands,
                    tableCommands (finds the table at the cursor, applies TableEditor)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
@@ -43,12 +50,47 @@ src/
     ui/            React components (thin: they read stores and run commands)
 ```
 
+## Goals
+
+Asta sits between macOS TextEdit and the VS Code editor: the bare blank window of the
+first, the features of the second.
+
+- **Always a bare window.** No sidebars, toolbars or tabs. Every feature is reached
+  through a command (a palette, Cmd+K or similar, and keybindings), not through UI that
+  stays on screen. UI that must appear is transient: a palette, a popover, a sheet.
+- **Customizable.** As much as possible is a setting, a keybinding or user CSS.
+- **Native on macOS, ready for Windows.** It should feel like a Mac app, with every
+  platform difference kept behind `Platform` and `MenuBuilder` so a Windows version
+  stays a matter of adding subclasses.
+- **One window per file.**
+- **Built to last.** Object-oriented, small classes with one job, dependencies passed in.
+  Taking longer to do it right is fine; quick hacks are not.
+
+### Roadmap
+
+| Feature                                                                   | Status                                    |
+| ------------------------------------------------------------------------- | ----------------------------------------- |
+| One window per file                                                       | Done                                      |
+| Collapsible sections on headings                                          | Done (`editor/folding.ts`)                |
+| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)           |
+| Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                       |
+| Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                      |
+| Preview, opened by a command                                              | To do                                     |
+| Custom CSS for the preview, reloaded live                                 | To do                                     |
+| Spelling in French and English                                            | Partial: native checker, system languages |
+| Grammar in French and English                                             | To do                                     |
+| Custom components with properties (e.g. a header reused across documents) | To do                                     |
+| Environments: document types with their own settings and components       | Settings and CSS done; components to do   |
+
+Design with the unfinished items in mind: components will need one model shared by
+the editor and the preview, and spelling and grammar will need a per-document language.
+
 ## Principles
 
 - **Composition roots.** `AstaApp` (main) and `Workbench` (renderer) create every
   service and pass dependencies in through constructors. No other class creates
   services or reaches for globals.
-- **Everything is a command.** Menus, keybindings and the future palette only refer
+- **Everything is a command.** Menus, keybindings and the command bar only refer
   to command ids. A command runs where its work happens; if one side has no handler,
   it forwards the command to the other side.
 - **Platform differences live in `Platform` / `MenuBuilder` subclasses**, never as
@@ -72,6 +114,10 @@ src/
    New area? Create a new contribution class and add it in `AstaApp` / `Workbench`.
 3. Optional: bind a key in `shared/keybindings/defaults.ts`, and add it to a menu with
    `this.command('yourKey')` in `main/menu/MenuBuilder.ts` (or a subclass).
+
+Every command appears in the command bar (Cmd+Shift+P) as "Category: Title", with its
+shortcut. Give the descriptor `palette: false` if it only makes sense from a key
+(Tab in a table...).
 
 ### Add a setting
 
@@ -155,6 +201,37 @@ the key first. If a rule matches and its `when` clause holds, the command runs (
 or forwarded to main) and the key is consumed. If not, CodeMirror's standard keys
 (arrows, word moves...) apply, then the native menu as a last resort. On macOS,
 Option+letter bindings are matched separately, because those keys type characters.
+
+## Environments
+
+An environment is a named kind of document ("lecture", "journal") with its own
+settings and stylesheet (and, later, components). Each one is a folder:
+
+```
+<app data>/environments/lecture/
+  settings.json   overrides on top of the global settings.json
+  editor.css      applied after the global editor.css
+```
+
+**Which environment a document uses.** `env: lecture` in its front matter; otherwise
+the nearest `.asta.json` (`{ "env": "lecture" }`) in its folder or a parent folder,
+as with `.editorconfig`. A nearer `.asta.json` without `env` opts out of a parent's
+default. A name with no folder shows struck through in the status bar and changes
+nothing until the environment is created.
+
+**Who decides.** Main does: `WindowEnvironment` (one per window) reads the front matter
+of the opened file, looks up `.asta.json` (again on Save As and on window focus, so
+edits to it are picked up without watching every folder), loads the environment and
+computes the effective settings (`{ ...global, ...environment.overrides }`). The
+window, the renderer's `SettingsStore` and the user stylesheets all receive only the
+effective result, so no other code knows environments exist. The renderer's
+`DocumentEnvironment` reports `env:` changes as the user types (after a short pause)
+and rewrites that line when "Change Environment..." picks another one.
+
+**Environment settings are validated once,** when the file loads
+(`SettingsResolver.resolveOverrides`): invalid values are dropped and reported, so the
+global value applies. Names are restricted to letters, digits, spaces, `-` and `_`,
+since they are folder names.
 
 ## User stylesheet
 

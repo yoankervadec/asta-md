@@ -33,6 +33,7 @@ export class MacMenuBuilder extends MenuBuilder {
         this.separator,
         this.command('openSettingsJson'),
         this.command('openEditorStylesheet'),
+        this.environmentMenu(),
         this.separator,
         { role: 'services' },
         this.separator,

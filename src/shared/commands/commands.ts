@@ -2,7 +2,7 @@
  * The catalog of every command the app knows about.
  *
  * A command is the unit of "a thing the user can do". Menus, keybindings and (later)
- * the command palette all refer to commands by id; the code that actually runs lives
+ * the command bar all refer to commands by id; the code that actually runs lives
  * in a handler registered either in the main process or in the renderer. Adding a
  * feature means: add a descriptor here, register a handler, optionally bind a key in
  * `keybindings/defaults.ts`.
@@ -16,6 +16,8 @@ export interface CommandDescriptor {
   readonly title: string
   /** Group shown before the title in the palette: "File: Save". */
   readonly category: string
+  /** False for commands that only make sense from a key (Tab in a table...). */
+  readonly palette?: false
 }
 
 function defineCommands<const T extends Record<string, CommandDescriptor>>(commands: T): T {
@@ -73,8 +75,8 @@ export const Commands = defineCommands({
   },
   indentLines: { id: 'editor.action.indentLines', title: 'Indent Line', category: 'Edit' },
   outdentLines: { id: 'editor.action.outdentLines', title: 'Outdent Line', category: 'Edit' },
-  tab: { id: 'tab', title: 'Indent or Insert Tab', category: 'Edit' },
-  outdent: { id: 'outdent', title: 'Outdent', category: 'Edit' },
+  tab: { id: 'tab', title: 'Indent or Insert Tab', category: 'Edit', palette: false },
+  outdent: { id: 'outdent', title: 'Outdent', category: 'Edit', palette: false },
   commentLine: { id: 'editor.action.commentLine', title: 'Toggle Comment', category: 'Edit' },
 
   // Format
@@ -85,13 +87,19 @@ export const Commands = defineCommands({
   },
 
   // Tables. Outside a table they do nothing and let the key through.
-  tableNextCell: { id: 'asta.table.nextCell', title: 'Next Cell', category: 'Table' },
+  tableNextCell: {
+    id: 'asta.table.nextCell',
+    title: 'Next Cell',
+    category: 'Table',
+    palette: false
+  },
   tablePreviousCell: {
     id: 'asta.table.previousCell',
     title: 'Previous Cell',
-    category: 'Table'
+    category: 'Table',
+    palette: false
   },
-  tableNewRow: { id: 'asta.table.newRow', title: 'New Row', category: 'Table' },
+  tableNewRow: { id: 'asta.table.newRow', title: 'New Row', category: 'Table', palette: false },
 
   // Selection and cursors
   expandLineSelection: {
@@ -122,7 +130,8 @@ export const Commands = defineCommands({
   removeSecondaryCursors: {
     id: 'removeSecondaryCursors',
     title: 'Remove Secondary Cursors',
-    category: 'Selection'
+    category: 'Selection',
+    palette: false
   },
 
   // Folding
@@ -132,6 +141,12 @@ export const Commands = defineCommands({
   unfoldAll: { id: 'editor.unfoldAll', title: 'Unfold All', category: 'View' },
 
   // View / window
+  showCommands: {
+    id: 'workbench.action.showCommands',
+    title: 'Command Bar',
+    category: 'View',
+    palette: false
+  },
   toggleWordWrap: {
     id: 'editor.action.toggleWordWrap',
     title: 'Word Wrap',
@@ -142,10 +157,37 @@ export const Commands = defineCommands({
     title: 'Always on Top',
     category: 'View'
   },
+  toggleStatusBar: {
+    id: 'workbench.action.toggleStatusbarVisibility',
+    title: 'Status Bar',
+    category: 'View'
+  },
   toggleDevTools: {
     id: 'workbench.action.toggleDevTools',
     title: 'Toggle Developer Tools',
     category: 'Developer'
+  },
+
+  // Environments
+  changeEnvironment: {
+    id: 'asta.environment.change',
+    title: 'Change Environment...',
+    category: 'Environment'
+  },
+  openEnvironmentSettings: {
+    id: 'asta.environment.openSettings',
+    title: 'Open Environment Settings',
+    category: 'Environment'
+  },
+  openEnvironmentStylesheet: {
+    id: 'asta.environment.openStylesheet',
+    title: 'Open Environment Stylesheet',
+    category: 'Environment'
+  },
+  revealEnvironmentsFolder: {
+    id: 'asta.environment.revealFolder',
+    title: 'Show Environments Folder',
+    category: 'Environment'
   },
 
   // Preferences

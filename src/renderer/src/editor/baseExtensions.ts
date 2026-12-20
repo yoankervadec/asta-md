@@ -3,13 +3,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches, search } from '@codemirror/search'
 import { EditorState, type Extension } from '@codemirror/state'
-import {
-  drawSelection,
-  dropCursor,
-  EditorView,
-  keymap,
-  rectangularSelection
-} from '@codemirror/view'
+import { dropCursor, EditorView, keymap, rectangularSelection } from '@codemirror/view'
 import { highlighting } from './highlighting'
 import { editorTheme } from './theme'
 
@@ -20,7 +14,7 @@ import { editorTheme } from './theme'
 export function baseExtensions(): Extension[] {
   return [
     history(),
-    drawSelection(),
+    // drawSelection() lives in EditorOptions (its blink rate is a setting).
     dropCursor(),
 
     // Multiple cursors, with VS Code's mouse gestures:

@@ -1,15 +1,21 @@
 import type { AstaBridge } from '@shared/ipc/bridge'
 import type { InitialWindowState } from '@shared/ipc/contract'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
+import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import { CommandBar } from '../commandBar/CommandBar'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
 import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
+import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { FormatCommands } from '../commands/FormatCommands'
+import { ViewCommands } from '../commands/ViewCommands'
 import { DocumentSession } from '../document/DocumentSession'
 import { baseExtensions } from '../editor/baseExtensions'
 import { EditorController } from '../editor/EditorController'
 import { EditorOptions } from '../editor/EditorOptions'
+import { EditorStatus } from '../editor/EditorStatus'
+import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
 import { KeybindingService } from '../keybindings/KeybindingService'
@@ -17,6 +23,7 @@ import { AppearanceController } from '../settings/AppearanceController'
 import { SettingsStore } from '../settings/SettingsStore'
 import { UserStyleController } from '../settings/UserStyleController'
 import { WindowStateStore } from '../window/WindowStateStore'
+import { WorkbenchLayout } from './WorkbenchLayout'
 
 /**
  * The renderer's composition root: everything one window needs, created and wired
@@ -28,12 +35,18 @@ export class Workbench {
   readonly commands: CommandRegistry
   readonly contextKeys = new ContextKeyService()
   readonly keybindings: KeybindingService
+  /** Which keys run which command; for shortcut labels in the UI. */
+  readonly keybindingResolver: KeybindingResolver
   readonly settings: SettingsStore
   readonly editorOptions: EditorOptions
   readonly editor: EditorController
+  readonly editorStatus: EditorStatus
   readonly document: DocumentSession
+  readonly environment: DocumentEnvironment
   readonly formatter: DocumentFormatter
   readonly window: WindowStateStore
+  readonly layout: WorkbenchLayout
+  readonly commandBar: CommandBar
   readonly appearance: AppearanceController
   readonly userStyles: UserStyleController
 
@@ -46,9 +59,9 @@ export class Workbench {
     this.os = initial.os
     this.commands = new CommandRegistry(bridge)
     this.settings = new SettingsStore(bridge, initial.settings)
-    this.appearance = new AppearanceController(this.settings)
     this.userStyles = new UserStyleController(bridge, initial.styles)
     this.window = new WindowStateStore(bridge, initial.window)
+    this.layout = new WorkbenchLayout(this.settings)
 
     this.keybindings = new KeybindingService(
       DEFAULT_KEYBINDINGS,
@@ -56,15 +69,21 @@ export class Workbench {
       this.commands,
       this.contextKeys
     )
+    this.keybindingResolver = new KeybindingResolver(DEFAULT_KEYBINDINGS, this.os)
     this.editorOptions = new EditorOptions(this.settings)
+    this.editorStatus = new EditorStatus(initial.document.content)
     this.editor = new EditorController(initial.document.content, [
       ...baseExtensions(),
       this.editorOptions.extension(),
+      this.editorStatus.extension(),
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
     this.document = new DocumentSession(bridge, this.editor, initial.document)
+    this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
+    this.appearance = new AppearanceController(this.settings, this.environment)
     this.formatter = new DocumentFormatter(this.editor)
+    this.commandBar = new CommandBar(this.commands, this.editor, this.keybindingResolver)
     this.document.addSaveParticipant(() => {
       if (this.settings.current['editor.formatOnSave']) this.formatter.format()
     })
@@ -73,7 +92,9 @@ export class Workbench {
     this.registerCommands([
       new DocumentCommands(this.document),
       new EditorCommands(this.editor, this.editorOptions),
-      new FormatCommands(this.formatter)
+      new FormatCommands(this.formatter),
+      new ViewCommands(this.commandBar, this.layout),
+      new EnvironmentCommands(this.environment, this.commandBar)
     ])
 
     // Requests from the main process.

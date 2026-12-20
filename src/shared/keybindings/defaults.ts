@@ -83,6 +83,8 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'ctrl+k ctrl+j', mac: 'cmd+k cmd+j', command: Commands.unfoldAll.id },
 
   // View
+  { key: 'ctrl+shift+p', mac: 'cmd+shift+p', command: Commands.showCommands.id },
+  { key: 'f1', command: Commands.showCommands.id },
   { key: 'alt+z', command: Commands.toggleWordWrap.id },
   { key: 'ctrl+shift+i', mac: 'alt+cmd+i', command: Commands.toggleDevTools.id },
 

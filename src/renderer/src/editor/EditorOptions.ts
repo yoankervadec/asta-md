@@ -1,9 +1,10 @@
 import { indentUnit } from '@codemirror/language'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { drawSelection, EditorView, scrollPastEnd } from '@codemirror/view'
 import type { Settings } from '@shared/settings/schema'
 import type { SettingsStore } from '../settings/SettingsStore'
 import type { EditorController } from './EditorController'
+import { currentLineHighlight } from './currentLine'
 import { folding } from './folding'
 
 /**
@@ -17,6 +18,9 @@ export class EditorOptions {
   private readonly wrapping = new Compartment()
   private readonly indentation = new Compartment()
   private readonly foldingControls = new Compartment()
+  private readonly lineHighlight = new Compartment()
+  private readonly cursor = new Compartment()
+  private readonly scrolling = new Compartment()
 
   private editor: EditorController | undefined
   /** Set by "Toggle Word Wrap"; cleared when the setting itself changes. */
@@ -33,7 +37,10 @@ export class EditorOptions {
     return [
       this.wrapping.of(this.wrappingExtension()),
       this.indentation.of(this.indentationExtension()),
-      this.foldingControls.of(this.foldingExtension())
+      this.foldingControls.of(this.foldingExtension()),
+      this.lineHighlight.of(this.lineHighlightExtension()),
+      this.cursor.of(this.cursorExtension()),
+      this.scrolling.of(this.scrollingExtension())
     ]
   }
 
@@ -64,7 +71,10 @@ export class EditorOptions {
     this.editor?.reconfigure([
       this.wrapping.reconfigure(this.wrappingExtension()),
       this.indentation.reconfigure(this.indentationExtension()),
-      this.foldingControls.reconfigure(this.foldingExtension())
+      this.foldingControls.reconfigure(this.foldingExtension()),
+      this.lineHighlight.reconfigure(this.lineHighlightExtension()),
+      this.cursor.reconfigure(this.cursorExtension()),
+      this.scrolling.reconfigure(this.scrollingExtension())
     ])
   }
 
@@ -79,5 +89,24 @@ export class EditorOptions {
 
   private foldingExtension(): Extension {
     return folding(this.settings.current['editor.showFoldingControls'] !== 'never')
+  }
+
+  private lineHighlightExtension(): Extension {
+    return this.settings.current['editor.renderLineHighlight'] === 'line'
+      ? currentLineHighlight()
+      : []
+  }
+
+  /** Our cursor and selection drawing; "smooth" fades it (see theme.ts). */
+  private cursorExtension(): Extension {
+    const blinking = this.settings.current['editor.cursorBlinking']
+    return [
+      drawSelection({ cursorBlinkRate: blinking === 'solid' ? 0 : 1200 }),
+      blinking === 'smooth' ? EditorView.editorAttributes.of({ class: 'cm-smoothCaret' }) : []
+    ]
+  }
+
+  private scrollingExtension(): Extension {
+    return this.settings.current['editor.scrollBeyondLastLine'] ? scrollPastEnd() : []
   }
 }

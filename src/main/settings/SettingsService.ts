@@ -1,8 +1,8 @@
-import { parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser'
 import { Emitter } from '@shared/events/Emitter'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings/schema'
-import { SettingsResolver, type SettingsProblem } from '@shared/settings/SettingsResolver'
+import { SettingsResolver } from '@shared/settings/SettingsResolver'
 import { WatchedTextFile } from '../files/WatchedTextFile'
+import { parseSettingsText, reportSettingsProblems } from './parseSettingsText'
 
 const SETTINGS_TEMPLATE = `// Asta settings.
 // Add only the values you want to change; everything else keeps its default.
@@ -53,21 +53,9 @@ export class SettingsService {
   }
 
   private parse(text: string): Settings {
-    const errors: ParseError[] = []
-    const raw = parseJsonc(text, errors, { allowTrailingComma: true })
-    const problems: SettingsProblem[] = errors.map((e) => ({
-      key: '',
-      message: `${printParseErrorCode(e.error)} at offset ${e.offset}`
-    }))
-    const resolved = this.resolver.resolve(raw)
-    this.report([...problems, ...resolved.problems])
+    const parsed = parseSettingsText(text)
+    const resolved = this.resolver.resolve(parsed.raw)
+    reportSettingsProblems('settings.json', [...parsed.problems, ...resolved.problems])
     return resolved.settings
-  }
-
-  // Problems go to the terminal for now. Later they can be shown in the window.
-  private report(problems: readonly SettingsProblem[]): void {
-    for (const p of problems) {
-      console.warn(`[settings] ${p.key ? `"${p.key}": ` : ''}${p.message}`)
-    }
   }
 }

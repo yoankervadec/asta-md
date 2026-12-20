@@ -11,6 +11,7 @@ export class WindowsMenuBuilder extends MenuBuilder {
           this.separator,
           this.command('openSettingsJson'),
           this.command('openEditorStylesheet'),
+          this.environmentMenu(),
           this.separator,
           { role: 'quit', label: 'Exit' }
         ]

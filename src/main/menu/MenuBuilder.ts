@@ -15,7 +15,7 @@ const SEPARATOR: MenuItemConstructorOptions = { type: 'separator' }
 /**
  * Builds the native menu bar from commands. Menu items never contain logic: each
  * one runs a command by id, and its shortcut comes from the keybinding rules, so
- * the menu, the shortcuts and (later) the palette always agree.
+ * the menu, the shortcuts and the command bar always agree.
  *
  * Subclasses arrange the menus the way each OS expects; the sections shared by
  * every OS live here.
@@ -71,6 +71,20 @@ export abstract class MenuBuilder {
     return []
   }
 
+  /** Preferences of the document's environment, next to the global ones. */
+  protected environmentMenu(): MenuItemConstructorOptions {
+    return {
+      label: 'Environment',
+      submenu: [
+        this.command('changeEnvironment'),
+        this.separator,
+        this.command('openEnvironmentSettings'),
+        this.command('openEnvironmentStylesheet'),
+        this.command('revealEnvironmentsFolder')
+      ]
+    }
+  }
+
   protected editMenu(): MenuItemConstructorOptions {
     return {
       label: 'Edit',
@@ -121,7 +135,10 @@ export abstract class MenuBuilder {
     return {
       label: 'View',
       submenu: [
+        this.command('showCommands'),
+        this.separator,
         this.command('toggleWordWrap'),
+        this.command('toggleStatusBar'),
         {
           label: 'Folding',
           submenu: [

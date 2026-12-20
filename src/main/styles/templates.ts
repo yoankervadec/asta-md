@@ -4,7 +4,9 @@ export const EDITOR_CSS_TEMPLATE = `/*
  * Anything here overrides the built-in look, and applies as soon as you save.
  *
  * Variables (set on :root):
- *   --background  --foreground  --muted  --selection  --caret
+ *   --background  --foreground  --muted  --border  --selection  --caret
+ *   --chrome (title and status bars)  --popover (command bar list)
+ *   --accent  --accent-soft  --active-line (current line highlight)
  *   --syntax-heading  --syntax-mark  --syntax-link  --syntax-code  --syntax-quote
  *   --syntax-comment  --syntax-tag  --syntax-attribute  --syntax-string
  *   --syntax-keyword  --syntax-number
@@ -22,7 +24,7 @@ export const EDITOR_CSS_TEMPLATE = `/*
  *   .tok-property  .tok-type  .tok-operator  .tok-punctuation  .tok-meta
  *
  * Editor parts:
- *   .cm-content (the text area)  .cm-line  .cm-gutters  .cm-foldPlaceholder
+ *   .cm-content (the text area)  .cm-line  .cm-currentLine  .cm-gutters  .cm-foldPlaceholder
  *   .cm-searchMatch  .cm-selectionMatch  .cm-panels (find bar)
  *
  * Examples:
@@ -30,6 +32,12 @@ export const EDITOR_CSS_TEMPLATE = `/*
  * :root { --syntax-heading: #b4005a; }
  * .tok-heading1 { font-size: 1.4em; }
  * .tok-mark { opacity: 0.4; }
- * .cm-content { max-width: 70ch; margin: 0 auto; }
+ * :root { --active-line: transparent; }
+ *
+ * Environments (each has its own editor.css too, applied after this one):
+ *   [data-environment="lecture"] .tok-heading1 { ... }
+ *
+ * Window parts:
+ *   .title-bar  .status-bar  .command-bar  .command-bar__list  .command-bar__item
  */
 `

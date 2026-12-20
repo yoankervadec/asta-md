@@ -1,16 +1,20 @@
 import { join } from 'node:path'
 import { Emitter } from '@shared/events/Emitter'
-import type { UserStyleSheetId, UserStyleSheets } from '@shared/ipc/contract'
+import type { UserStyleSheets } from '@shared/ipc/contract'
 import { WatchedTextFile } from '../files/WatchedTextFile'
 import { EDITOR_CSS_TEMPLATE } from './templates'
+
+/** The sheets shared by every window (the environment's come from its folder). */
+export type GlobalStyleSheets = Omit<UserStyleSheets, 'environment'>
+type GlobalStyleSheetId = keyof GlobalStyleSheets
 
 /**
  * The user's own stylesheets, stored next to settings.json and reloaded live.
  * Each window injects them after the app's own styles.
  */
 export class UserStyleService {
-  private readonly sheets: Record<UserStyleSheetId, WatchedTextFile>
-  private readonly didChange = new Emitter<UserStyleSheets>()
+  private readonly sheets: Record<GlobalStyleSheetId, WatchedTextFile>
+  private readonly didChange = new Emitter<GlobalStyleSheets>()
   readonly onDidChange = this.didChange.event
 
   constructor(directory: string) {
@@ -22,11 +26,11 @@ export class UserStyleService {
     }
   }
 
-  get current(): UserStyleSheets {
+  get current(): GlobalStyleSheets {
     return { editor: this.sheets.editor.content }
   }
 
-  pathOf(id: UserStyleSheetId): string {
+  pathOf(id: GlobalStyleSheetId): string {
     return this.sheets[id].filePath
   }
 

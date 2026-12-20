@@ -16,7 +16,10 @@ export const editorTheme = EditorView.theme({
   '.cm-scroller': {
     fontFamily: 'var(--editor-font-family)',
     fontSize: 'var(--editor-font-size)',
-    lineHeight: 'var(--editor-line-height)'
+    lineHeight: 'var(--editor-line-height)',
+    // Centres a column of at most --editor-max-width (gutter included); the
+    // percentage is of the editor's width.
+    paddingInline: 'max(0px, calc((100% - var(--editor-max-width)) / 2))'
   },
   '.cm-content': {
     padding: '0 0 var(--editor-padding)',
@@ -26,6 +29,17 @@ export const editorTheme = EditorView.theme({
     padding: '0 var(--editor-padding) 0 calc(var(--editor-padding) - var(--fold-gutter-width))'
   },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--caret)', borderLeftWidth: '2px' },
+  // CodeMirror blinks in steps; easing the same keyframes makes the cursor fade.
+  // Same selector as CodeMirror's own rule, so this one wins.
+  '&.cm-smoothCaret.cm-focused > .cm-scroller > .cm-cursorLayer': {
+    animationTimingFunction: 'ease-in-out'
+  },
+
+  // Current line (editor/currentLine.ts): only while the editor has focus, so a
+  // window left in the background, or reading in a pinned window, shows no bar.
+  '&.cm-focused .cm-currentLine, &.cm-focused .cm-currentLineGutter': {
+    backgroundColor: 'var(--active-line)'
+  },
   '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
     { backgroundColor: 'var(--selection)' },
 
