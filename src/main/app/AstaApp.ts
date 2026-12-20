@@ -23,6 +23,8 @@ import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
 import { SettingsService } from '../settings/SettingsService'
+import { AppStateStore } from '../state/AppStateStore'
+import { RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 import { WindowManager } from '../windows/WindowManager'
@@ -43,6 +45,8 @@ export class AstaApp {
   private styles!: UserStyleService
   private environments!: EnvironmentService
   private components!: ComponentFolder
+  private state!: AppStateStore
+  private recentFiles!: RecentFiles
   private windows!: WindowManager
 
   private ready = false
@@ -68,6 +72,10 @@ export class AstaApp {
     })
     app.on('before-quit', () => {
       this.quitting = true
+    })
+    // Every window is closed: the quit can no longer be cancelled.
+    app.on('will-quit', () => {
+      if (this.ready) this.state.flush()
     })
     app.on('window-all-closed', () => {
       if (this.platform.quitsWhenAllWindowsClosed) app.quit()
@@ -106,10 +114,14 @@ export class AstaApp {
     this.styles = new UserStyleService(userData)
     this.environments = new EnvironmentService(join(userData, 'environments'))
     this.components = new ComponentFolder(join(userData, 'components'), 'components', true)
+    this.state = new AppStateStore(join(userData, 'state.json'))
+    // The OS keeps its own list too: Dock menu and Open Recent, jump list on Windows.
+    this.recentFiles = new RecentFiles(this.state, (path) => app.addRecentDocument(path))
     await Promise.all([
       this.settings.initialize(),
       this.styles.initialize(),
-      this.components.initialize()
+      this.components.initialize(),
+      this.state.initialize()
     ])
 
     this.windows = new WindowManager({
@@ -118,7 +130,8 @@ export class AstaApp {
       settings: this.settings,
       styles: this.styles,
       environments: this.environments,
-      components: this.components
+      components: this.components,
+      recentFiles: this.recentFiles
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
 

@@ -18,6 +18,7 @@ import { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
 import { TITLE_BAR_HEIGHT, type Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
+import type { RecentFiles } from '../state/RecentFiles'
 import type { UserStyleService } from '../styles/UserStyleService'
 import type { AppWindow } from './AppWindow'
 import { keepPageInPlace, loadPage } from './pages'
@@ -37,6 +38,8 @@ export interface DocumentWindowDeps {
   readonly styles: UserStyleService
   readonly environments: EnvironmentService
   readonly components: ComponentFolder
+  /** Told about every file opened or saved. */
+  readonly recentFiles: RecentFiles
 }
 
 export interface DocumentWindowOptions {
@@ -291,7 +294,7 @@ export class DocumentWindow implements AppWindow {
     }
 
     this.setPath(target)
-    app.addRecentDocument(target)
+    this.deps.recentFiles.add(target)
     this.renderer.emit('document:saved', { ...this.info, revision: snapshot.revision })
     return { status: 'saved', filePath: target }
   }

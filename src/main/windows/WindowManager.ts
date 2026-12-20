@@ -1,4 +1,4 @@
-import { BrowserWindow, app, dialog, type WebContents } from 'electron'
+import { BrowserWindow, dialog, type WebContents } from 'electron'
 import { resolve } from 'node:path'
 import { Emitter } from '@shared/events/Emitter'
 import type { WindowLookup } from '../ipc/IpcRouter'
@@ -92,16 +92,8 @@ export class WindowManager implements WindowLookup {
       return existing
     }
 
-    let content: string
-    try {
-      content = await this.deps.files.read(filePath)
-    } catch (error) {
-      dialog.showErrorBox(
-        'The document could not be opened.',
-        `${filePath}\n\n${error instanceof Error ? error.message : String(error)}`
-      )
-      return undefined
-    }
+    const content = await this.read(filePath)
+    if (content === undefined) return undefined
 
     // Like TextEdit: an empty, never-saved window in front is replaced by the file.
     const replaced = this.focused()
@@ -109,7 +101,7 @@ export class WindowManager implements WindowLookup {
     const position = reuse ? this.positionOf(reuse) : undefined
 
     const window = this.create({ filePath, content, untitledName: 'Untitled', position })
-    app.addRecentDocument(filePath)
+    this.deps.recentFiles.add(filePath)
     reuse?.close()
     return window
   }
@@ -139,6 +131,21 @@ export class WindowManager implements WindowLookup {
 
     this.didCreateWindow.fire(window)
     return window
+  }
+
+  /** A file's text; undefined, after telling the user, if it cannot be read. */
+  private async read(filePath: string): Promise<string | undefined> {
+    try {
+      return await this.deps.files.read(filePath)
+    } catch (error) {
+      dialog.showErrorBox(
+        'The document could not be opened.',
+        `${filePath}\n\n${error instanceof Error ? error.message : String(error)}`
+      )
+      // Gone or unreadable: no use offering it again.
+      this.deps.recentFiles.remove(filePath)
+      return undefined
+    }
   }
 
   private positionOf(window: DocumentWindow): { x: number; y: number } {
