@@ -95,6 +95,20 @@ export const settingsSchema = z.object({
     .boolean()
     .default(true)
     .describe('Format the document (tables, lists, headings, blank lines) when saving.'),
+  'editor.typewriterMode': z
+    .boolean()
+    .default(false)
+    .describe(
+      "Keep the cursor's line in the middle of the window as you type; the text scrolls " +
+        'instead. Also View > Typewriter Mode.'
+    ),
+  'editor.focusMode': z
+    .boolean()
+    .default(false)
+    .describe(
+      'Fade everything but the paragraph you are writing in. Also View > Focus Mode. The ' +
+        'fade is --focus-mode-dim in editor.css (0.3).'
+    ),
   'editor.padding': z
     .number()
     .min(0)

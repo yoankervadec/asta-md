@@ -156,6 +156,8 @@ export abstract class MenuBuilder {
         this.command('showPreviewToSide'),
         this.separator,
         this.command('toggleWordWrap'),
+        this.command('toggleTypewriterMode'),
+        this.command('toggleFocusMode'),
         this.command('toggleStatusBar'),
         {
           label: 'Folding',

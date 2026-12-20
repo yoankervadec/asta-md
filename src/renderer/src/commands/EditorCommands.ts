@@ -87,6 +87,8 @@ export class EditorCommands implements CommandContribution {
     for (const [key, command] of Object.entries(EDITOR_COMMANDS)) {
       commands.register(Commands[key as CommandKey].id, () => this.editor.run(command))
     }
-    commands.register(Commands.toggleWordWrap.id, () => this.options.toggleWordWrap())
+    commands.register(Commands.toggleWordWrap.id, () => this.options.wordWrap.toggle())
+    commands.register(Commands.toggleTypewriterMode.id, () => this.options.typewriter.toggle())
+    commands.register(Commands.toggleFocusMode.id, () => this.options.focus.toggle())
   }
 }

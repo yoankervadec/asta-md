@@ -193,6 +193,16 @@ export const Commands = defineCommands({
     title: 'Word Wrap',
     category: 'View'
   },
+  toggleTypewriterMode: {
+    id: 'asta.view.toggleTypewriterMode',
+    title: 'Typewriter Mode',
+    category: 'View'
+  },
+  toggleFocusMode: {
+    id: 'asta.view.toggleFocusMode',
+    title: 'Focus Mode',
+    category: 'View'
+  },
   fontZoomIn: {
     id: 'editor.action.fontZoomIn',
     title: 'Increase Font Size',
