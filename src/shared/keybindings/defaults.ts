@@ -93,6 +93,7 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
 
   // View
   { key: 'ctrl+shift+p', mac: 'cmd+shift+p', command: Commands.showCommands.id },
+  { key: 'ctrl+shift+o', mac: 'cmd+shift+o', command: Commands.goToHeading.id },
   { key: 'f1', command: Commands.showCommands.id },
   { key: 'ctrl+k ctrl+r', mac: 'cmd+k cmd+r', command: Commands.showKeyboardShortcuts.id },
   { key: 'alt+z', command: Commands.toggleWordWrap.id },

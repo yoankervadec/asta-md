@@ -151,6 +151,7 @@ export abstract class MenuBuilder {
       label: 'View',
       submenu: [
         this.command('showCommands'),
+        this.command('goToHeading'),
         this.command('showPreview'),
         this.command('showPreviewToSide'),
         this.separator,

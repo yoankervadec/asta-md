@@ -48,8 +48,13 @@ function CommandBarSession({ session }: { readonly session: number }): React.JSX
   const { commandBar } = useWorkbench()
   const { placeholder } = useStore(commandBar)
   const [query, setQuery] = useState('')
-  const [index, setIndex] = useState(0)
   const items = useMemo(() => commandBar.search(query), [commandBar, query])
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      items.findIndex((item) => item.key === commandBar.initialKey)
+    )
+  )
   const list = useRef<HTMLUListElement>(null)
 
   const selected = Math.min(index, items.length - 1)
@@ -84,6 +89,7 @@ function CommandBarSession({ session }: { readonly session: number }): React.JSX
             role="option"
             aria-selected={i === selected}
             className="command-bar__item"
+            style={item.indent ? ({ '--indent': item.indent } as React.CSSProperties) : undefined}
             onMouseMove={() => i !== selected && setIndex(i)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void commandBar.accept(item)}

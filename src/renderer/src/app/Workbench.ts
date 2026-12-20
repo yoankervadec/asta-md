@@ -10,6 +10,7 @@ import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { FormatCommands } from '../commands/FormatCommands'
+import { NavigationCommands } from '../commands/NavigationCommands'
 import { RecentFileCommands } from '../commands/RecentFileCommands'
 import { ViewCommands } from '../commands/ViewCommands'
 import { ComponentStore } from '../components/ComponentStore'
@@ -132,6 +133,7 @@ export class Workbench {
       new DocumentCommands(this.document),
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter, this.language),
+      new NavigationCommands(this.editor, this.commandBar),
       new ViewCommands(this.commandBar, this.layout, this.shortcutSheet),
       new RecentFileCommands(bridge, this.commandBar),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),

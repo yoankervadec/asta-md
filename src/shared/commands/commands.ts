@@ -153,6 +153,13 @@ export const Commands = defineCommands({
     palette: false
   },
 
+  // Go
+  goToHeading: {
+    id: 'workbench.action.gotoSymbol',
+    title: 'Go to Heading...',
+    category: 'Go'
+  },
+
   // Folding
   fold: { id: 'editor.fold', title: 'Fold', category: 'View' },
   unfold: { id: 'editor.unfold', title: 'Unfold', category: 'View' },

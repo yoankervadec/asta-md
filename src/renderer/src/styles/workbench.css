@@ -440,6 +440,8 @@
     gap: calc(12px * var(--ui-scale));
     height: calc(28px * var(--ui-scale));
     padding: 0 calc(8px * var(--ui-scale));
+    /* Nested rows (headings under headings): --indent is the depth. */
+    padding-left: calc((8px + 14px * var(--indent, 0)) * var(--ui-scale));
     border-radius: calc(5px * var(--ui-scale));
     cursor: default;
     white-space: nowrap;

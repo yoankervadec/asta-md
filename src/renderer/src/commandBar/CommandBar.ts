@@ -48,6 +48,11 @@ export class CommandBar extends Store<CommandBarState> {
     return new Promise((resolve) => this.open(new QuickPickSource(options, resolve)))
   }
 
+  /** The row to highlight when the bar opens, if the source has one. */
+  get initialKey(): string | undefined {
+    return this.source?.initialKey
+  }
+
   search(query: string): CommandBarItem[] {
     return this.source?.search(query) ?? []
   }

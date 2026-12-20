@@ -5,12 +5,16 @@ export interface QuickPickItem<T> {
   readonly label: string
   /** Short note on the right ("current", "new environment"...). */
   readonly detail?: string
+  /** Nesting depth, shown as an indent. */
+  readonly indent?: number
   readonly value: T
 }
 
 export interface QuickPickOptions<T> {
   readonly placeholder: string
   readonly items: readonly QuickPickItem<T>[]
+  /** Index in `items` of the row highlighted when the bar opens. */
+  readonly active?: number
   /**
    * Offers an extra row built from what was typed (e.g. "create environment
    * 'x'"), listed after the matches. Return undefined to offer nothing.
@@ -33,6 +37,11 @@ export class QuickPickSource<T> implements CommandBarSource {
     return this.options.placeholder
   }
 
+  get initialKey(): string | undefined {
+    const active = this.options.active
+    return active !== undefined && active >= 0 ? String(active) : undefined
+  }
+
   search(query: string): CommandBarItem[] {
     const results: (CommandBarItem & { score: number; order: number })[] = []
     this.options.items.forEach((item, order) => {
@@ -43,6 +52,7 @@ export class QuickPickSource<T> implements CommandBarSource {
         label: item.label,
         prefixLength: 0,
         hint: item.detail,
+        indent: item.indent,
         matches: match.positions,
         score: match.score,
         order

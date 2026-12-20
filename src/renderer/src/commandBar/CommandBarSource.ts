@@ -9,6 +9,8 @@ export interface CommandBarItem {
   readonly prefixLength: number
   /** Shown on the right: a shortcut, or a short note. */
   readonly hint?: string
+  /** Nesting depth, shown as an indent (headings in Go to Heading). */
+  readonly indent?: number
 }
 
 /**
@@ -18,6 +20,8 @@ export interface CommandBarItem {
  */
 export interface CommandBarSource {
   readonly placeholder: string
+  /** The row to highlight when the bar opens (before anything is typed). */
+  readonly initialKey?: string
   search(query: string): CommandBarItem[]
   /** A row was chosen. The bar is already closed. */
   accept(item: CommandBarItem): void | Promise<void>
