@@ -88,7 +88,8 @@ export class EditorOptions {
 
   private indentationExtension(): Extension {
     const size = this.settings.current['editor.tabSize']
-    return [indentUnit.of(' '.repeat(size)), EditorState.tabSize.of(size)]
+    const unit = this.settings.current['editor.insertSpaces'] ? ' '.repeat(size) : '\t'
+    return [indentUnit.of(unit), EditorState.tabSize.of(size)]
   }
 
   private foldingExtension(): Extension {

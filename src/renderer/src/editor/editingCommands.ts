@@ -1,5 +1,5 @@
 import { indentMore, toggleComment } from '@codemirror/commands'
-import { getIndentUnit } from '@codemirror/language'
+import { getIndentUnit, indentUnit } from '@codemirror/language'
 import { openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import {
   countColumn,
@@ -53,8 +53,9 @@ export const expandLineSelection: StateCommand = ({ state, dispatch }) => {
 }
 
 /**
- * Tab: on a selection spanning several lines, indent those lines. Otherwise insert
- * spaces up to the next tab stop at each cursor (replacing any selected text).
+ * Tab: on a selection spanning several lines, indent those lines. Otherwise, at each
+ * cursor (replacing any selected text), insert a tab character, or spaces up to the
+ * next tab stop when the indent unit is spaces (setting editor.insertSpaces).
  */
 export const indentOrInsertTab: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false
@@ -63,14 +64,15 @@ export const indentOrInsertTab: StateCommand = ({ state, dispatch }) => {
   )
   if (spansLines) return indentMore({ state, dispatch })
 
+  const useTabs = state.facet(indentUnit).includes('\t')
   const unit = getIndentUnit(state)
   const transaction = state.changeByRange((range) => {
     const line = state.doc.lineAt(range.from)
     const column = countColumn(line.text.slice(0, range.from - line.from), state.tabSize)
-    const spaces = ' '.repeat(unit - (column % unit))
+    const insert = useTabs ? '\t' : ' '.repeat(unit - (column % unit))
     return {
-      changes: { from: range.from, to: range.to, insert: spaces },
-      range: EditorSelection.cursor(range.from + spaces.length)
+      changes: { from: range.from, to: range.to, insert },
+      range: EditorSelection.cursor(range.from + insert.length)
     }
   })
   dispatch(state.update(transaction, { scrollIntoView: true, userEvent: 'input' }))

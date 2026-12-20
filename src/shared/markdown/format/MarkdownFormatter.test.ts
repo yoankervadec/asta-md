@@ -133,6 +133,22 @@ describe('MarkdownFormatter', () => {
       expect(output[10]).toBe('    - child')
     })
 
+    it('keeps tabs used to nest items, and only swaps their markers', () => {
+      expect(format('* a', '\t* b', '\t\t* c', '\t  more c', '* d')).toEqual([
+        '- a',
+        '\t- b',
+        '\t\t- c',
+        '\t  more c',
+        '- d',
+        ''
+      ])
+      expect(format('1. a', '1. b', '\t- c')).toEqual(['1. a', '2. b', '\t- c', ''])
+    })
+
+    it('keeps a tab after the marker', () => {
+      expect(format('-\ta', '-\tb')).toEqual(['-\ta', '-\tb', ''])
+    })
+
     it('only swaps markers inside blockquotes', () => {
       expect(format('> * a', '>     * b')).toEqual(['> - a', '>     - b', ''])
     })

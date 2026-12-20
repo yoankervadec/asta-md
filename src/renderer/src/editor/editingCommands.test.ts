@@ -13,7 +13,7 @@ import {
  * Test helper: `|` marks a cursor, `[` `]` mark a selection (anchor, head).
  * Several markers create several ranges.
  */
-function stateOf(marked: string): EditorState {
+function stateOf(marked: string, unit = '  '): EditorState {
   const ranges: { anchor: number; head: number }[] = []
   let doc = ''
   let anchor = -1
@@ -26,7 +26,7 @@ function stateOf(marked: string): EditorState {
   return EditorState.create({
     doc,
     selection: EditorSelection.create(ranges.map((r) => EditorSelection.range(r.anchor, r.head))),
-    extensions: [EditorState.allowMultipleSelections.of(true), indentUnit.of('  '), markdown()]
+    extensions: [EditorState.allowMultipleSelections.of(true), indentUnit.of(unit), markdown()]
   })
 }
 
@@ -43,8 +43,8 @@ function markedOf(state: EditorState): string {
   return doc
 }
 
-function run(command: StateCommand, marked: string): string {
-  let state = stateOf(marked)
+function run(command: StateCommand, marked: string, unit = '  '): string {
+  let state = stateOf(marked, unit)
   command({ state, dispatch: (tr) => (state = tr.state) })
   return markedOf(state)
 }
@@ -74,6 +74,16 @@ describe('expandLineSelection', () => {
 })
 
 describe('indentOrInsertTab', () => {
+  it('inserts a tab character when the indent unit is a tab', () => {
+    expect(run(indentOrInsertTab, '|x', '\t')).toBe('\t|x')
+    expect(run(indentOrInsertTab, 'a|x', '\t')).toBe('a\t|x')
+    expect(run(indentOrInsertTab, '[ab]c', '\t')).toBe('\t|c')
+  })
+
+  it('indents a multi-line selection with tabs when the indent unit is a tab', () => {
+    expect(run(indentOrInsertTab, '[a\nb]', '\t')).toBe('\t[a\n\tb]')
+  })
+
   it('inserts spaces up to the next tab stop', () => {
     expect(run(indentOrInsertTab, '|x')).toBe('  |x')
     expect(run(indentOrInsertTab, 'a|x')).toBe('a |x')

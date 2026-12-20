@@ -51,7 +51,13 @@ export const settingsSchema = z.object({
     .min(1)
     .max(8)
     .default(2)
-    .describe('Spaces inserted by Tab and used for indentation.'),
+    .describe(
+      'Width of a tab, in spaces. Also the number of spaces Tab inserts when editor.insertSpaces is on.'
+    ),
+  'editor.insertSpaces': z
+    .boolean()
+    .default(false)
+    .describe('Tab inserts spaces instead of a tab character, and indenting uses spaces.'),
   'editor.autoClosingBrackets': z
     .enum(['always', 'never'])
     .default('always')
