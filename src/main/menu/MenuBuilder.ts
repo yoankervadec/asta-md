@@ -90,7 +90,8 @@ export abstract class MenuBuilder {
         this.command('findNext'),
         this.command('findPrevious'),
         this.separator,
-        this.command('commentLine')
+        this.command('commentLine'),
+        this.command('formatDocument')
       ]
     }
   }

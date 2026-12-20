@@ -77,6 +77,22 @@ export const Commands = defineCommands({
   outdent: { id: 'outdent', title: 'Outdent', category: 'Edit' },
   commentLine: { id: 'editor.action.commentLine', title: 'Toggle Comment', category: 'Edit' },
 
+  // Format
+  formatDocument: {
+    id: 'editor.action.formatDocument',
+    title: 'Format Document',
+    category: 'Format'
+  },
+
+  // Tables. Outside a table they do nothing and let the key through.
+  tableNextCell: { id: 'asta.table.nextCell', title: 'Next Cell', category: 'Table' },
+  tablePreviousCell: {
+    id: 'asta.table.previousCell',
+    title: 'Previous Cell',
+    category: 'Table'
+  },
+  tableNewRow: { id: 'asta.table.newRow', title: 'New Row', category: 'Table' },
+
   // Selection and cursors
   expandLineSelection: {
     id: 'expandLineSelection',

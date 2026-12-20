@@ -5,10 +5,12 @@ import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
 import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
+import { FormatCommands } from '../commands/FormatCommands'
 import { DocumentSession } from '../document/DocumentSession'
 import { baseExtensions } from '../editor/baseExtensions'
 import { EditorController } from '../editor/EditorController'
 import { EditorOptions } from '../editor/EditorOptions'
+import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
 import { KeybindingService } from '../keybindings/KeybindingService'
 import { AppearanceController } from '../settings/AppearanceController'
@@ -30,6 +32,7 @@ export class Workbench {
   readonly editorOptions: EditorOptions
   readonly editor: EditorController
   readonly document: DocumentSession
+  readonly formatter: DocumentFormatter
   readonly window: WindowStateStore
   readonly appearance: AppearanceController
   readonly userStyles: UserStyleController
@@ -61,16 +64,21 @@ export class Workbench {
     ])
     this.editorOptions.attach(this.editor)
     this.document = new DocumentSession(bridge, this.editor, initial.document)
+    this.formatter = new DocumentFormatter(this.editor)
+    this.document.addSaveParticipant(() => {
+      if (this.settings.current['editor.formatOnSave']) this.formatter.format()
+    })
 
     this.registerContextKeys()
     this.registerCommands([
       new DocumentCommands(this.document),
-      new EditorCommands(this.editor, this.editorOptions)
+      new EditorCommands(this.editor, this.editorOptions),
+      new FormatCommands(this.formatter)
     ])
 
     // Requests from the main process.
     bridge.handle('command:execute', (id) => this.commands.executeLocal(id))
-    bridge.handle('document:getSnapshot', () => this.document.takeSnapshot())
+    bridge.handle('document:getSnapshot', () => this.document.snapshotForSave())
   }
 
   /** Facts available to keybinding `when` clauses. */

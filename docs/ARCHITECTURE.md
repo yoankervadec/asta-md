@@ -9,6 +9,10 @@ src/
     keybindings/   Key parsing, default bindings (VS Code format), `when` clauses
     settings/      Settings schema (zod) and validation
     ipc/           The typed contract for every message between processes
+    markdown/      Markdown parser (same as the editor's), MarkdownStructure (what
+                   each line is), format/ (MarkdownFormatter and its passes),
+                   table/ (MarkdownTable model, TableEditor for Tab/Enter editing)
+    text/          TextDiff (text -> minimal edits), displayWidth
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
@@ -24,10 +28,12 @@ src/
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
   renderer/   The page: CodeMirror editor and React UI
     app/           Workbench: composition root for one window
-    commands/      CommandRegistry + command contributions (Document, Editor)
+    commands/      CommandRegistry + command contributions (Document, Editor, Format)
     document/      DocumentSession: name, path, dirty state
     editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
-                   folding, EditorOptions (runtime options), custom editing commands
+                   folding, EditorOptions (runtime options), custom editing commands,
+                   tableCommands (finds the table at the cursor, applies TableEditor)
+    format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
@@ -103,6 +109,16 @@ editor, so undo history and cursors survive.
    `bridge.handle(...)` / `bridge.on(...)` in the renderer for the other two.
    The preload never needs to change.
 
+### Add a formatting rule
+
+Write a `FormatPass` in `shared/markdown/format/passes.ts` and add it to
+`MarkdownFormatter.defaultPasses()`. A pass edits `document.lines` in place and checks
+`document.roles` to skip what it must not touch (`verbatim` lines: code, math, HTML,
+front matter). To ask for blank lines around something, add its lines to
+`blankBefore` / `blankAfter` instead of inserting lines yourself: only the
+`BlankLinePass` changes the number of lines, so line indices from the parsed
+structure stay valid until then. Add a case to `MarkdownFormatter.test.ts` first.
+
 ### Support another OS
 
 Write a `Platform` implementation and a `MenuBuilder` subclass, and return them from
@@ -111,7 +127,8 @@ Write a `Platform` implementation and a `MenuBuilder` subclass, and return them 
 ## Key flows
 
 **Save (⌘S).** The menu runs `workbench.action.files.save` in main. Main has no handler,
-so it forwards the command to the focused window's renderer. `DocumentSession` takes a
+so it forwards the command to the focused window's renderer. `DocumentSession` runs its
+save participants (format on save, if `editor.formatOnSave` is on), then takes a
 snapshot (text + revision number) and sends it to main. `DocumentWindow.save` asks for
 a path if needed, writes atomically, and emits `document:saved` with the revision. The
 renderer marks exactly that text as saved, so anything typed during the save stays
@@ -121,6 +138,17 @@ renderer marks exactly that text as saved, so anything typed during the save sta
 Save / Don't Save / Cancel sheet. To save, it asks the renderer for a snapshot
 (`document:getSnapshot`), saves, then closes. If this happens during Quit, `AstaApp`
 resumes the quit once the window is dealt with, or abandons it on Cancel.
+
+**Format.** `MarkdownFormatter` turns text into text: it parses once with the editor's
+own parser (`MarkdownStructure` labels every line), then runs its passes. Nothing
+inside code, math, raw HTML or front matter changes, and formatting twice changes
+nothing. `DocumentFormatter` diffs old and new text (`TextDiff`) and applies only the
+differences in one transaction, so a single undo reverts it and the cursor stays put.
+
+**Tables.** Tab, Shift+Tab and Enter are bound to `asta.table.*` commands. They look
+for a table around the cursor in the syntax tree; if there is none they return
+`false` and the key keeps its usual meaning. Otherwise `TableEditor` (pure strings)
+rebuilds the aligned table and says where the cursor goes, and the editor applies it.
 
 **A key press.** CodeMirror's keymap (built by `KeybindingService` from the rules) gets
 the key first. If a rule matches and its `when` clause holds, the command runs (locally,
@@ -146,6 +174,6 @@ itself). An invalid value falls back to its default and is reported in the termi
 
 ## Tests
 
-`npm test` runs Vitest on `src/**/*.test.ts`. Pure logic (parsers, resolvers, and later
-the formatter) lives in `shared/` or in classes with no Electron dependency, so it
-can be tested without launching the app.
+`npm test` runs Vitest on `src/**/*.test.ts`. Pure logic (parsers, resolvers, the
+formatter, table editing, the diff) lives in `shared/` or in classes with no Electron
+dependency, so it can be tested without launching the app.

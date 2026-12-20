@@ -1,4 +1,5 @@
 import type { Text } from '@codemirror/state'
+import type { Disposable } from '@shared/events/Emitter'
 import type { AstaBridge } from '@shared/ipc/bridge'
 import type {
   DocumentInfo,
@@ -14,6 +15,12 @@ export interface DocumentState extends DocumentInfo {
 }
 
 /**
+ * Something to do to the document right before it is saved (format on save,
+ * later: update a "modified" date...). It may change the text.
+ */
+export type SaveParticipant = () => void
+
+/**
  * The document edited in this window: its name, its path, and whether it differs
  * from what is on disk.
  *
@@ -27,6 +34,7 @@ export class DocumentSession extends Store<DocumentState> {
   private revision = 0
   /** Text sent to main for saving, by revision, until main confirms. */
   private readonly inFlight = new Map<number, Text>()
+  private readonly saveParticipants: SaveParticipant[] = []
 
   constructor(
     private readonly bridge: AstaBridge,
@@ -44,11 +52,35 @@ export class DocumentSession extends Store<DocumentState> {
   }
 
   save(saveAs = false): Promise<SaveResult> {
-    return this.bridge.invoke('document:save', this.takeSnapshot(), { saveAs })
+    return this.bridge.invoke('document:save', this.snapshotForSave(), { saveAs })
+  }
+
+  addSaveParticipant(participant: SaveParticipant): Disposable {
+    this.saveParticipants.push(participant)
+    return () => {
+      const index = this.saveParticipants.indexOf(participant)
+      if (index >= 0) this.saveParticipants.splice(index, 1)
+    }
+  }
+
+  /**
+   * The text to save: runs the save participants, then takes a snapshot. Used for
+   * every save, including "Save" in the close dialog (which main requests).
+   */
+  snapshotForSave(): DocumentSnapshot {
+    for (const participant of this.saveParticipants) {
+      try {
+        participant()
+      } catch (error) {
+        // A failing participant must never prevent saving.
+        console.error('[document] save participant failed', error)
+      }
+    }
+    return this.takeSnapshot()
   }
 
   /** The current text, remembered so a later "saved" event can be matched to it. */
-  takeSnapshot(): DocumentSnapshot {
+  private takeSnapshot(): DocumentSnapshot {
     const text = this.editor.document
     this.inFlight.set(this.revision, text)
     return { content: text.toString(), revision: this.revision }

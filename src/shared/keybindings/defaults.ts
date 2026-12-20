@@ -55,6 +55,15 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'shift+tab', command: Commands.outdent.id },
   { key: 'ctrl+/', mac: 'cmd+/', command: Commands.commentLine.id },
 
+  // Format
+  { key: 'shift+alt+f', command: Commands.formatDocument.id },
+
+  // Tables: listed after Tab/Shift+Tab so they are tried first. Outside a table
+  // they decline the key, which then indents, outdents or inserts a newline.
+  { key: 'tab', command: Commands.tableNextCell.id },
+  { key: 'shift+tab', command: Commands.tablePreviousCell.id },
+  { key: 'enter', command: Commands.tableNewRow.id },
+
   // Selection and cursors
   { key: 'ctrl+l', mac: 'cmd+l', command: Commands.expandLineSelection.id },
   { key: 'ctrl+d', mac: 'cmd+d', command: Commands.addSelectionToNextFindMatch.id },

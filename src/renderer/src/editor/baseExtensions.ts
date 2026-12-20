@@ -1,5 +1,5 @@
 import { defaultKeymap, history } from '@codemirror/commands'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches, search } from '@codemirror/search'
 import { EditorState, type Extension } from '@codemirror/state'
@@ -29,10 +29,11 @@ export function baseExtensions(): Extension[] {
     EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
     rectangularSelection({ eventFilter: (event) => event.altKey && event.shiftKey }),
 
-    // Markdown, with raw HTML highlighted and fenced code highlighted in its own
-    // language (each language is loaded the first time it appears). Also gives
-    // list continuation on Enter and "paste a URL over a selection = link".
-    markdown({ codeLanguages: languages }),
+    // GitHub-flavoured Markdown (tables, task lists, strikethrough), with raw HTML
+    // highlighted and fenced code highlighted in its own language (each language
+    // is loaded the first time it appears). Also gives list continuation on Enter
+    // and "paste a URL over a selection = link".
+    markdown({ base: markdownLanguage, codeLanguages: languages }),
     highlighting(),
 
     search({ top: true }),

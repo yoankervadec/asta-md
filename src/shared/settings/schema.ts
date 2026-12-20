@@ -56,6 +56,10 @@ export const settingsSchema = z.object({
     .enum(['mouseover', 'always', 'never'])
     .default('mouseover')
     .describe('When to show the fold chevrons next to headings.'),
+  'editor.formatOnSave': z
+    .boolean()
+    .default(true)
+    .describe('Format the document (tables, lists, headings, blank lines) when saving.'),
   'editor.padding': z
     .number()
     .min(0)

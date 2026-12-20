@@ -40,9 +40,13 @@ export class KeybindingService {
     for (const rule of [...rules].reverse()) this.add(rule)
   }
 
-  /** High precedence: our bindings win over CodeMirror's built-in keymaps. */
+  /**
+   * Highest precedence: our bindings win over CodeMirror's built-in keymaps,
+   * including the Markdown keymap's Enter (list continuation), which still runs
+   * when our Enter binding declines the key.
+   */
   extension(): Extension {
-    return Prec.high([
+    return Prec.highest([
       keymap.of(this.bindings),
       this.macOptionBindings.length > 0
         ? EditorView.domEventHandlers({ keydown: (event) => this.runMacOptionBinding(event) })

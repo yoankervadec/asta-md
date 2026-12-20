@@ -1,4 +1,10 @@
-import { EditorState, type Extension, type StateEffect, type Text } from '@codemirror/state'
+import {
+  EditorState,
+  type Extension,
+  type StateEffect,
+  type Text,
+  type TransactionSpec
+} from '@codemirror/state'
 import { EditorView, type Command } from '@codemirror/view'
 import { Emitter } from '@shared/events/Emitter'
 
@@ -64,6 +70,14 @@ export class EditorController {
    */
   run(command: Command): boolean {
     return this.view ? command(this.view) : false
+  }
+
+  /** Applies a change (one undo step), mounted or not. */
+  apply(spec: TransactionSpec): void {
+    if (this.view) return this.view.dispatch(spec)
+    const transaction = this.savedState.update(spec)
+    this.savedState = transaction.state
+    if (transaction.docChanged) this.didChangeDocument.fire(transaction.newDoc)
   }
 
   /** Applies effects (e.g. compartment reconfigurations), mounted or not. */
