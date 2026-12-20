@@ -10,7 +10,6 @@ import {
   redo,
   selectAll,
   simplifySelection,
-  toggleComment,
   undo
 } from '@codemirror/commands'
 import { foldAll, foldCode, unfoldAll, unfoldCode } from '@codemirror/language'
@@ -23,7 +22,8 @@ import {
   indentOrInsertTab,
   insertLineAbove,
   openReplacePanel,
-  selectAllOccurrences
+  selectAllOccurrences,
+  toggleCommentInside
 } from '../editor/editingCommands'
 import type { EditorController } from '../editor/EditorController'
 import type { EditorOptions } from '../editor/EditorOptions'
@@ -54,7 +54,7 @@ const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
   outdentLines: indentLess,
   tab: indentOrInsertTab,
   outdent: indentLess,
-  commentLine: toggleComment,
+  commentLine: toggleCommentInside,
 
   expandLineSelection,
   addSelectionToNextFindMatch: selectNextOccurrence,

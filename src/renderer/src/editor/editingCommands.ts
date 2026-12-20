@@ -1,7 +1,13 @@
-import { indentMore } from '@codemirror/commands'
+import { indentMore, toggleComment } from '@codemirror/commands'
 import { getIndentUnit } from '@codemirror/language'
 import { openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
-import { countColumn, EditorSelection, type StateCommand } from '@codemirror/state'
+import {
+  countColumn,
+  EditorSelection,
+  Transaction,
+  type SelectionRange,
+  type StateCommand
+} from '@codemirror/state'
 import type { Command } from '@codemirror/view'
 
 /*
@@ -102,3 +108,40 @@ export const openReplacePanel: Command = (view) => {
   view.dom.querySelector<HTMLInputElement>('.cm-search [name=replace]')?.focus()
   return true
 }
+
+/**
+ * ⌘/: toggle comment, with the cursor inside the comment as in VS Code. CodeMirror
+ * leaves a cursor that was at the start of the line (always the case on an empty
+ * line) in front of the inserted "<!-- "; this moves it just after.
+ */
+export const toggleCommentInside: StateCommand = ({ state, dispatch }) =>
+  toggleComment({
+    state,
+    dispatch: (transaction) => {
+      // Where an opening token ("<!-- ") was inserted, in the new document.
+      const openers: { line: number; end: number }[] = []
+      transaction.changes.iterChanges((_fromA, _toA, fromB, toB, inserted) => {
+        // "<!-- " alone, or "<!--  -->" in one piece on an empty line. A closing
+        // token (" -->") starts with a space, so it never matches.
+        const opener = /^\S+ /.exec(inserted.toString())?.[0]
+        if (opener && fromB + opener.length <= toB) {
+          openers.push({ line: transaction.newDoc.lineAt(fromB).from, end: fromB + opener.length })
+        }
+      })
+      const inside = (pos: number): number => {
+        const opener = openers.find((o) => pos >= o.line && pos < o.end)
+        return opener ? opener.end : pos
+      }
+      const move = (range: SelectionRange): SelectionRange =>
+        EditorSelection.range(inside(range.anchor), inside(range.head))
+      const selection = transaction.newSelection
+      dispatch(
+        state.update({
+          changes: transaction.changes,
+          selection: EditorSelection.create(selection.ranges.map(move), selection.mainIndex),
+          scrollIntoView: true,
+          userEvent: transaction.annotation(Transaction.userEvent)
+        })
+      )
+    }
+  })

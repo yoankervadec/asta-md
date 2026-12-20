@@ -1,7 +1,13 @@
 import { indentUnit } from '@codemirror/language'
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state'
+import { markdown } from '@codemirror/lang-markdown'
 import { describe, expect, it } from 'vitest'
-import { expandLineSelection, indentOrInsertTab, insertLineAbove } from './editingCommands'
+import {
+  expandLineSelection,
+  indentOrInsertTab,
+  insertLineAbove,
+  toggleCommentInside
+} from './editingCommands'
 
 /**
  * Test helper: `|` marks a cursor, `[` `]` mark a selection (anchor, head).
@@ -20,7 +26,7 @@ function stateOf(marked: string): EditorState {
   return EditorState.create({
     doc,
     selection: EditorSelection.create(ranges.map((r) => EditorSelection.range(r.anchor, r.head))),
-    extensions: [EditorState.allowMultipleSelections.of(true), indentUnit.of('  ')]
+    extensions: [EditorState.allowMultipleSelections.of(true), indentUnit.of('  '), markdown()]
   })
 }
 
@@ -83,5 +89,29 @@ describe('indentOrInsertTab', () => {
 
   it('handles several cursors', () => {
     expect(run(indentOrInsertTab, '|a\n|b')).toBe('  |a\n  |b')
+  })
+})
+
+describe('toggleCommentInside', () => {
+  it('puts the cursor inside a new comment on an empty line', () => {
+    expect(run(toggleCommentInside, '|')).toBe('<!-- | -->')
+  })
+
+  it('moves a cursor from the start of the line into the comment', () => {
+    expect(run(toggleCommentInside, '|abc')).toBe('<!-- |abc -->')
+    expect(run(toggleCommentInside, '|  abc')).toBe('  <!-- |abc -->')
+  })
+
+  it('leaves other cursors where they were in the text', () => {
+    expect(run(toggleCommentInside, 'a|bc')).toBe('<!-- a|bc -->')
+    expect(run(toggleCommentInside, 'abc|')).toBe('<!-- abc| -->')
+  })
+
+  it('uncomments without moving the cursor out of the text', () => {
+    expect(run(toggleCommentInside, '<!-- a|bc -->')).toBe('a|bc')
+  })
+
+  it('handles several cursors', () => {
+    expect(run(toggleCommentInside, '|a\n|b')).toBe('<!-- |a -->\n<!-- |b -->')
   })
 })
