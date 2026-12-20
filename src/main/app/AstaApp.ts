@@ -28,6 +28,7 @@ import { RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 import { WindowManager } from '../windows/WindowManager'
+import { WindowSession } from '../windows/WindowSession'
 import { filesFromArgv } from './CommandLine'
 
 const APP_ID = 'md.asta.app'
@@ -48,6 +49,7 @@ export class AstaApp {
   private state!: AppStateStore
   private recentFiles!: RecentFiles
   private windows!: WindowManager
+  private session!: WindowSession
 
   private ready = false
   /** Files asked for (Finder, Dock, command line) before the app was ready. */
@@ -71,11 +73,16 @@ export class AstaApp {
       for (const path of filesFromArgv(argv, workingDirectory)) this.open(path)
     })
     app.on('before-quit', () => {
+      // A quit resumed after a "save changes?" prompt starts again with one
+      // window fewer: remember the windows as they were when the quit began.
+      if (this.ready && !this.quitting) this.session.save()
       this.quitting = true
     })
     // Every window is closed: the quit can no longer be cancelled.
     app.on('will-quit', () => {
-      if (this.ready) this.state.flush()
+      if (!this.ready) return
+      this.session.recordQuit()
+      this.state.flush()
     })
     app.on('window-all-closed', () => {
       if (this.platform.quitsWhenAllWindowsClosed) app.quit()
@@ -135,6 +142,11 @@ export class AstaApp {
       state: this.state
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
+    this.session = new WindowSession({
+      windows: this.windows,
+      state: this.state,
+      settings: this.settings
+    })
 
     this.registerIpc()
     this.registerCommands([
@@ -148,11 +160,26 @@ export class AstaApp {
     ])
     this.installMenu()
 
+    // Ready only once the first windows exist: macOS sends 'activate' at launch,
+    // which would otherwise add a blank window while they are being opened.
+    await this.openFirstWindows()
     this.ready = true
+  }
+
+  /**
+   * The last session's windows (if the app quit recently enough), then the files
+   * the app was launched with (Finder, command line), in front; else a blank one.
+   */
+  private async openFirstWindows(): Promise<void> {
+    const restored = await this.session.restore()
     this.pendingPaths.push(...filesFromArgv(process.argv))
-    if (this.pendingPaths.length > 0) {
+    let openedFiles = false
+    // Finder may still send files while these open.
+    while (this.pendingPaths.length > 0) {
       for (const path of this.pendingPaths.splice(0)) await this.windows.openFile(path)
+      openedFiles = true
     }
+    if (!openedFiles) restored.at(-1)?.focusWhenShown()
     if (this.windows.count === 0) this.windows.createUntitled()
   }
 

@@ -6,10 +6,17 @@ import type { AppStateStore } from '../state/AppStateStore'
 import type { AppWindow } from './AppWindow'
 import { DocumentWindow, MARKDOWN_FILTERS, type DocumentWindowDeps } from './DocumentWindow'
 import type { PreviewWindow } from './PreviewWindow'
+import type { Bounds } from './windowLayout'
 
 export interface WindowManagerDeps extends DocumentWindowDeps {
   /** Remembers the Open dialog's last folder. */
   readonly state: AppStateStore
+}
+
+/** How to open a file: given for windows restored from the last session. */
+export interface OpenFileOptions {
+  readonly bounds?: Bounds
+  readonly alwaysOnTop?: boolean
 }
 
 /** A window of the app, and the document it shows. */
@@ -97,7 +104,10 @@ export class WindowManager implements WindowLookup {
     for (const path of result.filePaths) await this.openFile(path)
   }
 
-  async openFile(rawPath: string): Promise<DocumentWindow | undefined> {
+  async openFile(
+    rawPath: string,
+    options: OpenFileOptions = {}
+  ): Promise<DocumentWindow | undefined> {
     const filePath = resolve(rawPath)
     const existing = this.byPath.get(filePath)
     if (existing) {
@@ -111,9 +121,18 @@ export class WindowManager implements WindowLookup {
     // Like TextEdit: an empty, never-saved window in front is replaced by the file.
     const replaced = this.focused()
     const reuse = replaced?.isPristine ? replaced : undefined
-    const position = reuse ? this.positionOf(reuse) : undefined
+    const { bounds, alwaysOnTop } = options
+    const position = bounds ? { x: bounds.x, y: bounds.y } : reuse && this.positionOf(reuse)
+    const size = bounds && { width: bounds.width, height: bounds.height }
 
-    const window = this.create({ filePath, content, untitledName: 'Untitled', position })
+    const window = this.create({
+      filePath,
+      content,
+      untitledName: 'Untitled',
+      position,
+      size,
+      alwaysOnTop
+    })
     this.deps.recentFiles.add(filePath)
     reuse?.close()
     return window

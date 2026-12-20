@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewBounds, sideBySideBounds } from './windowLayout'
+import { fitOnScreen, previewBounds, sideBySideBounds } from './windowLayout'
 
 const screen = { x: 0, y: 25, width: 1600, height: 1000 }
 
@@ -55,5 +55,52 @@ describe('sideBySideBounds', () => {
       document: { x: 1600, y: 0, width: 720, height: 900 },
       preview: { x: 2320, y: 0, width: 721, height: 900 }
     })
+  })
+})
+
+describe('fitOnScreen', () => {
+  const left = { x: 0, y: 25, width: 1600, height: 1000 }
+  const right = { x: 1600, y: 0, width: 1920, height: 1080 }
+
+  it('leaves a window that is on a screen where it is', () => {
+    const window = { x: 100, y: 100, width: 700, height: 600 }
+    expect(fitOnScreen(window, [left, right])).toEqual(window)
+  })
+
+  it('moves a window hanging off a screen fully onto it', () => {
+    expect(fitOnScreen({ x: 1200, y: 600, width: 700, height: 600 }, [left])).toEqual({
+      x: 900,
+      y: 425,
+      width: 700,
+      height: 600
+    })
+  })
+
+  it('picks the screen the window overlaps most', () => {
+    // 100 px on the left screen, 600 on the right one.
+    expect(fitOnScreen({ x: 1500, y: 100, width: 700, height: 600 }, [left, right])).toEqual({
+      x: 1600,
+      y: 100,
+      width: 700,
+      height: 600
+    })
+  })
+
+  it('brings back a window from a screen that is gone, to the nearest one', () => {
+    expect(fitOnScreen({ x: 2000, y: 100, width: 700, height: 600 }, [left])).toEqual({
+      x: 900,
+      y: 100,
+      width: 700,
+      height: 600
+    })
+  })
+
+  it('shrinks a window larger than the screen', () => {
+    expect(fitOnScreen({ x: -50, y: 0, width: 3000, height: 2000 }, [left])).toEqual(left)
+  })
+
+  it('changes nothing without screens', () => {
+    const window = { x: 5000, y: 5000, width: 700, height: 600 }
+    expect(fitOnScreen(window, [])).toEqual(window)
   })
 })

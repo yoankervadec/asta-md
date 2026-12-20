@@ -60,3 +60,62 @@ export function sideBySideBounds(workArea: Bounds): { document: Bounds; preview:
     }
   }
 }
+
+/**
+ * Where a window saved in an earlier session goes now that the screens may have
+ * changed (a display unplugged, a smaller resolution). It goes on the screen it
+ * overlaps most, else the nearest one, shrunk to fit if needed and moved just
+ * enough to be fully on it. A window already fully on a screen does not move.
+ */
+export function fitOnScreen(bounds: Bounds, workAreas: readonly Bounds[]): Bounds {
+  const area = mostOverlapped(bounds, workAreas) ?? nearest(bounds, workAreas)
+  if (!area) return bounds
+  const width = Math.min(bounds.width, area.width)
+  const height = Math.min(bounds.height, area.height)
+  return {
+    x: clamp(bounds.x, area.x, area.x + area.width - width),
+    y: clamp(bounds.y, area.y, area.y + area.height - height),
+    width,
+    height
+  }
+}
+
+function overlap(a: Bounds, b: Bounds): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return width > 0 && height > 0 ? width * height : 0
+}
+
+function mostOverlapped(bounds: Bounds, areas: readonly Bounds[]): Bounds | undefined {
+  let best: Bounds | undefined
+  let bestOverlap = 0
+  for (const area of areas) {
+    const value = overlap(bounds, area)
+    if (value > bestOverlap) {
+      best = area
+      bestOverlap = value
+    }
+  }
+  return best
+}
+
+/** The area whose centre is closest to the window's centre. */
+function nearest(bounds: Bounds, areas: readonly Bounds[]): Bounds | undefined {
+  const centre = (b: Bounds): [number, number] => [b.x + b.width / 2, b.y + b.height / 2]
+  const [cx, cy] = centre(bounds)
+  let best: Bounds | undefined
+  let bestDistance = Infinity
+  for (const area of areas) {
+    const [ax, ay] = centre(area)
+    const distance = (ax - cx) ** 2 + (ay - cy) ** 2
+    if (distance < bestDistance) {
+      best = area
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(value, max))
+}

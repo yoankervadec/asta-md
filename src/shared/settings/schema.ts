@@ -30,6 +30,15 @@ export const settingsSchema = z.object({
     .describe(
       'macOS: let an always-on-top window float over full-screen apps and follow you across Spaces.'
     ),
+  'window.restoreWindowsWithin': z
+    .number()
+    .int()
+    .min(0)
+    .default(60)
+    .describe(
+      'Reopen the documents that were open when Asta quit, where they were, if it quit less than ' +
+        'this many minutes ago. 0 never reopens them. Documents never saved (Untitled) are not reopened.'
+    ),
 
   'editor.fontFamily': z
     .string()

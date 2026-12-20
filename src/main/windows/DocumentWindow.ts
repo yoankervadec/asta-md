@@ -18,6 +18,7 @@ import { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
 import { TITLE_BAR_HEIGHT, type Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
+import type { SavedWindow } from '../state/appState'
 import type { RecentFiles } from '../state/RecentFiles'
 import type { UserStyleService } from '../styles/UserStyleService'
 import type { AppWindow } from './AppWindow'
@@ -48,6 +49,10 @@ export interface DocumentWindowOptions {
   /** Name used while the document has never been saved: "Untitled", "Untitled 2"... */
   readonly untitledName: string
   readonly position?: { x: number; y: number }
+  /** Default: 760 x 640. */
+  readonly size?: { width: number; height: number }
+  /** Starts always on top (a window restored from the last session). */
+  readonly alwaysOnTop?: boolean
 }
 
 /**
@@ -100,6 +105,7 @@ export class DocumentWindow implements AppWindow {
     this.filePath = options.filePath
     this.initialContent = options.content
     this.untitledName = options.untitledName
+    this.alwaysOnTop = options.alwaysOnTop ?? false
 
     this.browserWindow = new BrowserWindow({
       width: 760,
@@ -107,6 +113,7 @@ export class DocumentWindow implements AppWindow {
       minWidth: 320,
       minHeight: 200,
       ...options.position,
+      ...options.size,
       show: false,
       // Same as --background in workbench.css, so the window never flashes.
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#fcfcfb',
@@ -172,6 +179,20 @@ export class DocumentWindow implements AppWindow {
     return this.previewWindow
   }
 
+  /**
+   * What to reopen in the next session: the file, where the window is (its
+   * size before full screen or maximizing) and whether it is pinned. Undefined
+   * for a document never saved.
+   */
+  get sessionEntry(): SavedWindow | undefined {
+    if (!this.filePath) return undefined
+    return {
+      path: this.filePath,
+      bounds: this.browserWindow.getNormalBounds(),
+      pinned: this.alwaysOnTop
+    }
+  }
+
   async getInitialState(): Promise<InitialWindowState> {
     await this.environmentReady
     const state: InitialWindowState = {
@@ -194,6 +215,15 @@ export class DocumentWindow implements AppWindow {
   focus(): void {
     if (this.browserWindow.isMinimized()) this.browserWindow.restore()
     this.browserWindow.focus()
+  }
+
+  /**
+   * Brings the window to the front once it is shown. Windows show when their
+   * page is ready, in no set order: this decides which one ends up in front.
+   */
+  focusWhenShown(): void {
+    if (this.browserWindow.isVisible()) this.focus()
+    else this.browserWindow.once('show', () => this.focus())
   }
 
   close(): void {
