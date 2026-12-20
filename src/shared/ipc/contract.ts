@@ -205,6 +205,8 @@ export interface RendererEvents {
   'environment:changed': (environment: EnvironmentInfo) => void
   'styles:changed': (styles: UserStyleSheets) => void
   'components:changed': (components: readonly ComponentSource[]) => void
+  /** The user scrolled the document's preview: where it now is, for the editor to follow. */
+  'preview:scrolled': (scroll: SourceScrollPosition) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -234,6 +236,11 @@ export interface PreviewApi {
    * preview where it is about the window, and on its document otherwise.
    */
   'preview:executeCommand': (id: CommandId) => void
+  /**
+   * The user scrolled the preview: where it now is (at most once a frame).
+   * Passed on to the editor, which follows if its setting says so.
+   */
+  'preview:didScroll': (scroll: SourceScrollPosition) => void
 }
 
 /** Main -> preview, fire and forget. */

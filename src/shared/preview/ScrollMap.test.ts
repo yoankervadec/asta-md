@@ -96,6 +96,27 @@ describe('ScrollMap', () => {
     expect(map.scrollTopFor({ line: 5, viewport: 1 }, 100)).toBe(400)
   })
 
+  it('finds the line at a height, the inverse of heightAt', () => {
+    for (const line of [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 4.5, 5]) {
+      expect(map.lineAt(map.heightAt(line))).toBeCloseTo(line)
+    }
+    expect(map.lineAt(-10)).toBe(0)
+    expect(map.lineAt(9999)).toBe(5)
+  })
+
+  it('reads where a scrolled page is, the inverse of scrollTopFor', () => {
+    expect(map.positionAt(0, 100)).toEqual({ line: 0, viewport: 0 })
+    expect(map.positionAt(400, 100)).toEqual({ line: 5, viewport: 1 })
+    const middle = map.positionAt(55, 100)
+    expect(map.scrollTopFor(middle, 100)).toBeCloseTo(55)
+  })
+
+  it('takes the last of the lines sharing a height', () => {
+    // Front matter (lines 0-2) renders nothing; nor does line 3 here.
+    const flat = ScrollMap.build([block(3, 4, 0, 0), block(4, 5, 0, 40)], 5, 100)
+    expect(flat.lineAt(0)).toBe(4)
+  })
+
   it('reaches the top and the end of the page with the editor', () => {
     expect(map.scrollTopFor({ line: 0, viewport: 0 }, 100)).toBe(0)
     expect(map.scrollTopFor({ line: 5, viewport: 1 }, 100)).toBe(400)

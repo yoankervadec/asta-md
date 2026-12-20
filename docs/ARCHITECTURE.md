@@ -21,7 +21,7 @@ src/
                    ComponentDocument (whole-document checks, completion context),
                    MappedText (expanded text that knows its document lines)
     preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
-                   (where a document's images are), ScrollMap (scroll sync: a line ->
+                   (where a document's images are), ScrollMap (scroll sync: a line <->
                    a height in the page), sourceMarkers (the line markers in its HTML)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
@@ -62,20 +62,23 @@ src/
                    tableCommands (finds the table at the cursor, applies TableEditor),
                    listCommands (same for lists and ListEditor), markdownSyntax,
                    EditorLanguage (the document's language, in a Compartment),
-                   EditorScrollPosition (where the editor is scrolled to, as a line)
+                   EditorScroller (where the editor is scrolled to, as a line, and
+                   following the preview)
     shortcuts/     ShortcutCatalog (every shortcut, by category, filtered),
                    ShortcutSheet (the Keyboard Shortcuts overlay)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
     components/    ComponentStore (the ComponentSet this document can use)
-    preview/       PreviewSync (editor side: sends the text and the scroll position while
-                   a preview is open); PreviewPage (the preview page's composition root),
-                   PreviewView, PreviewScroller (follows the editor's scrolling)
+    preview/       PreviewSync (editor side: the text, and scrolling both ways, while a
+                   preview is open); PreviewPage (the preview page's composition root),
+                   PreviewView, PreviewScroller (follows the editor, reports its own
+                   scrolling)
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
     window/        WindowStateStore (always on top...)
-    base/          Store<T> + useStore(): how services feed React
+    base/          Store<T> + useStore(): how services feed React; ScrollGlide (smooth
+                   scrolling toward a moving target)
     ui/            React components (thin: they read stores and run commands)
 ```
 
@@ -422,8 +425,10 @@ from the wrong place first. Web images (`https:` and `http:`) and `data:` URLs l
 as they are. A document never saved has no folder: its relative images load once it
 is saved.
 
-**Scroll sync.** The preview follows the editor's scrolling, through places in
-the text rather than pixels (setting `markdown.preview.scrollPreviewWithEditor`).
+**Scroll sync.** The preview and the editor follow each other's scrolling,
+through places in the text rather than pixels. Each way has its setting:
+`markdown.preview.scrollPreviewWithEditor` and
+`markdown.preview.scrollEditorWithPreview` (VS Code's names, both on).
 
 - **Which lines each block shows.** `MarkdownItRenderer({ sourceMarkers: true })`
   surrounds each block that has a markdown-it line map with HTML comments
@@ -436,28 +441,37 @@ the text rather than pixels (setting `markdown.preview.scrollPreviewWithEditor`)
   offset comes for free; the children of an HTML component, rendered on their
   own, map to their own lines; an HTML component's placeholder paragraph has
   markers that end up around the component's output once it is put back.
-- **Where the editor is.** `EditorScrollPosition` reads a fractional line (2.5:
+- **Who leads.** The window the user touched last: scrolling, clicking or
+  typing in the editor, or scrolling, clicking or a scroll key in the preview.
+  Only the leader reports its scrolling; the follower's own scrolling is the
+  leader's, so it is not reported back, and the two never chase each other.
+- **Where the editor is.** `EditorScroller` reads a fractional line (2.5:
   halfway down the third line, which matters for long wrapped paragraphs) at an
   anchor that slides from the top of the viewport (scrolled to the top) to its
   bottom (scrolled to the end), plus where that anchor is (`viewportFraction`).
   It fires in CodeMirror's measure phase, at most once a frame, and only when
   the scroll offset or the editor's size changed: Chromium sends scroll events
-  while typing too.
+  while typing too. Following the preview, it computes the inverse with
+  CodeMirror's line blocks (folds included) and glides there.
 - **Messages.** `PreviewSync` sends `preview:setScroll` when the editor
   scrolls ("follow me"), and the position with each text (`preview:setText`),
   which only keeps a following preview in place. `PreviewWindow` keeps the last
-  of each for a page still loading.
+  of each for a page still loading. The other way, the preview sends
+  `preview:didScroll` while it leads; its `DocumentWindow` passes it on to the
+  editor as `preview:scrolled`, and `PreviewSync` has the editor follow if the
+  setting says so.
 - **The preview.** `PreviewScroller` measures the marked blocks once per layout
   (an element's box, not a Range between siblings: those count their siblings,
   which is quadratic on a long page) into a `ScrollMap`: each block's first
   line at its top, the line after its last at its bottom, lines in between in
   proportion, line 0 at the top of the page; out-of-order blocks (columns) are
   dropped so heights only grow. It puts the editor's line at the same place in
-  its own viewport. An editor scroll glides there (exponential easing, 40 ms
-  time constant, which absorbs positions arriving unevenly); a new text, an
-  image loading or a resize puts it back at once, before paint. Scrolling the
-  preview yourself (wheel, scroll keys, a click) stops it following until the
-  editor scrolls again.
+  its own viewport. An editor scroll glides there (`ScrollGlide`: exponential
+  easing, 40 ms time constant, which absorbs positions arriving unevenly, with
+  the target read again every frame); a new text, an image loading or a resize
+  puts it back at once, before paint. Scrolling the preview yourself (wheel,
+  scroll keys, a click) stops it following until the editor scrolls again, and
+  makes it report its place (`ScrollMap.positionAt`, the inverse) once a frame.
 
 **Not yet:** an image changed on disk may keep its old look until the preview is
 reopened (the page caches it). Each text update re-renders the whole page (about

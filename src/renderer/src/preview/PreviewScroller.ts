@@ -1,61 +1,63 @@
+import { Emitter } from '@shared/events/Emitter'
 import { ScrollMap, type SourceBlock, type SourceScrollPosition } from '@shared/preview/ScrollMap'
 import { isClosingMarker, readOpeningMarker } from '@shared/preview/sourceMarkers'
-
-/**
- * How quickly the preview catches up with the editor, as a time constant: it
- * covers about 63% of the remaining distance in this time, whatever the frame
- * rate. Short enough to feel attached, long enough to smooth out positions
- * arriving unevenly from the other window.
- */
-const GLIDE_MS = 40
+import { ScrollGlide } from '../base/ScrollGlide'
 
 /** Keys that scroll the page: pressing one means the user scrolls the preview. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
 /**
- * Scrolls the preview along with the editor (see ScrollMap.ts for how a place
- * in the text becomes a place in the page).
+ * Scrolls the preview along with the editor, and reports its own scrolling for
+ * the editor to follow (see ScrollMap.ts for how a place in the text becomes a
+ * place in the page, and back).
  *
- * - A scroll of the editor glides the preview to the same place. While it
- *   glides, new positions only move its destination, so a continuous scroll
- *   gives one continuous movement.
- * - A change of the page (new text, an image loading, a resize) puts it back
- *   in place at once, before anything is painted, so the text in view does
- *   not jump.
+ * - A scroll of the editor glides the preview to the same place (ScrollGlide).
+ * - A change of the page (new text, an image loading, a resize) puts a
+ *   following preview back in place at once, before anything is painted, so
+ *   the text in view does not jump.
  * - Scrolling the preview yourself (wheel, keys, scroll bar, or a click, which
- *   may start a selection) stops it following, until the editor scrolls again.
+ *   may start a selection) makes it lead: it stops following, and reports where
+ *   it is as it scrolls (onDidScroll), until the editor scrolls again. Only the
+ *   leader reports, so the two windows never chase each other.
  *
- * Where the blocks are (the ScrollMap) is measured once per layout, and only
- * while following: a scroll then costs a binary search, with no layout read.
+ * Where the blocks are (the ScrollMap) is measured once per layout, when
+ * needed: a scroll then costs a binary search, with no layout read.
  */
 export class PreviewScroller {
+  private readonly didScroll = new Emitter<SourceScrollPosition>()
+  /** The user scrolled the preview: where it now is. At most once a frame. */
+  readonly onDidScroll = this.didScroll.event
+
   /** The editor's last position, while the preview follows it. */
   private position: SourceScrollPosition | null = null
+  /** The user scrolled the preview last: it leads, and reports its scrolling. */
+  private leading = false
+  private reportFrame: number | undefined
   private lineCount = 1
   private map: ScrollMap | undefined
   /** The layout the map was measured in, to tell real resizes from repeats. */
   private mapLayout = ''
-
-  /** Where the glide is heading, and where it is: unrounded, unlike scrollTop. */
-  private target = 0
-  private current = 0
-  private frame: number | undefined
-  private lastFrameTime: number | undefined
+  private readonly glide: ScrollGlide
 
   constructor(
     private readonly scroller: HTMLElement,
     private readonly content: HTMLElement
   ) {
+    this.glide = new ScrollGlide(scroller)
     const resizes = new ResizeObserver(() => this.layoutChanged())
     resizes.observe(content)
     resizes.observe(scroller)
 
-    const takeOver = (): void => this.follow(null)
+    const takeOver = (): void => {
+      this.follow(null)
+      this.leading = true
+    }
     scroller.addEventListener('wheel', takeOver, { passive: true })
     scroller.addEventListener('pointerdown', takeOver)
     window.addEventListener('keydown', (event) => {
       if (SCROLL_KEYS.has(event.key)) takeOver()
     })
+    scroller.addEventListener('scroll', () => this.scrolled())
   }
 
   /**
@@ -64,8 +66,9 @@ export class PreviewScroller {
    */
   follow(position: SourceScrollPosition | null, glide = true): void {
     this.position = position
-    if (position) this.scrollTo(position, glide)
-    else this.stopGliding()
+    if (!position) return this.glide.stop()
+    this.leading = false
+    this.scrollTo(glide)
   }
 
   /**
@@ -78,45 +81,37 @@ export class PreviewScroller {
     this.map = undefined
     if (!this.position) return
     if (position) this.position = position
-    this.scrollTo(this.position, false)
+    this.scrollTo(false)
   }
 
   /** Called before paint, after an image loaded, the window was resized... */
   private layoutChanged(): void {
-    if (!this.position || this.layout() === this.mapLayout) return
+    if (this.layout() === this.mapLayout) return
     this.map = undefined
-    this.scrollTo(this.position, false)
+    if (this.position) this.scrollTo(false)
   }
 
-  /** Glides there, or jumps; a glide under way just changes its destination. */
-  private scrollTo(position: SourceScrollPosition, glide: boolean): void {
-    this.target = this.scrollMap().scrollTopFor(position, this.scroller.clientHeight)
-    if (this.frame !== undefined) return
-    if (!glide) {
-      this.current = this.target
-      this.scroller.scrollTop = this.target
-      return
-    }
-    this.current = this.scroller.scrollTop
-    this.lastFrameTime = undefined
-    this.frame = requestAnimationFrame(this.step)
+  /** Glides there, or jumps; a glide under way just heads to the new place. */
+  private scrollTo(glide: boolean): void {
+    if (glide) this.glide.glide(this.target)
+    else if (!this.glide.gliding) this.glide.jump(this.target() ?? this.scroller.scrollTop)
   }
 
-  private readonly step = (time: number): void => {
-    // The first frame's time can precede the request: count it as one frame.
-    const elapsed =
-      this.lastFrameTime === undefined ? 1000 / 60 : Math.min(time - this.lastFrameTime, 100)
-    this.lastFrameTime = time
-    this.current += (this.target - this.current) * (1 - Math.exp(-Math.max(elapsed, 0) / GLIDE_MS))
-    const arrived = Math.abs(this.target - this.current) < 0.5
-    if (arrived) this.current = this.target
-    this.scroller.scrollTop = this.current
-    this.frame = arrived ? undefined : requestAnimationFrame(this.step)
-  }
+  /** Where the editor's position is in this page, while following it. */
+  private readonly target = (): number | undefined =>
+    this.position
+      ? this.scrollMap().scrollTopFor(this.position, this.scroller.clientHeight)
+      : undefined
 
-  private stopGliding(): void {
-    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
-    this.frame = undefined
+  /** Reports the user's scrolling, once a frame, while the preview leads. */
+  private scrolled(): void {
+    if (!this.leading || this.reportFrame !== undefined) return
+    this.reportFrame = requestAnimationFrame(() => {
+      this.reportFrame = undefined
+      if (!this.leading) return
+      const { scrollTop, clientHeight } = this.scroller
+      this.didScroll.fire(this.scrollMap().positionAt(scrollTop, clientHeight))
+    })
   }
 
   private scrollMap(): ScrollMap {

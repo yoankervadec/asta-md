@@ -251,6 +251,7 @@ export class AstaApp {
       const document = this.windows.targetOf(preview.browserWindow)?.document
       await this.commands.execute(id, { window: document, surface: preview })
     })
+    router.handlePreview('preview:didScroll', (preview, scroll) => preview.reportScroll(scroll))
   }
 
   private registerCommands(contributions: readonly CommandContribution[]): void {

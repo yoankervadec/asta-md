@@ -58,6 +58,7 @@ export class PreviewPage {
       this.render(scroll)
     })
     bridge.on('preview:scroll', (scroll) => this.view.scrolling.follow(scroll))
+    this.view.scrolling.onDidScroll((scroll) => void bridge.invoke('preview:didScroll', scroll))
     bridge.on('preview:components', (sources) => {
       this.components = ComponentSet.fromSources(sources)
       this.render()

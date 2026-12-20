@@ -306,6 +306,7 @@ export class DocumentWindow implements AppWindow {
     )
     this.previewWindow = preview
     preview.pin.onDidChange(() => this.didChangePin.fire(preview))
+    preview.onDidScroll((scroll) => this.renderer.emit('preview:scrolled', scroll))
     preview.onDidClose(() => {
       this.previewWindow = undefined
       this.publishWindowState()

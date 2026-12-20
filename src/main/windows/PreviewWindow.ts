@@ -47,6 +47,9 @@ export class PreviewWindow implements AppWindow {
   private readonly subscriptions: Disposable[] = []
   private readonly didClose = new Emitter<void>()
   readonly onDidClose = this.didClose.event
+  private readonly didScroll = new Emitter<SourceScrollPosition>()
+  /** The user scrolled the preview: where it now is, for its document to follow. */
+  readonly onDidScroll = this.didScroll.event
 
   constructor(
     options: PreviewWindowOptions,
@@ -125,6 +128,11 @@ export class PreviewWindow implements AppWindow {
     this.page.emit('preview:text', text, scroll)
   }
 
+  /** The user scrolled the preview page (reported by the page). */
+  reportScroll(scroll: SourceScrollPosition): void {
+    this.didScroll.fire(scroll)
+  }
+
   /** The editor was scrolled: the preview follows (null: it stops following). */
   setScroll(scroll: SourceScrollPosition | null): void {
     this.scroll = scroll
@@ -153,6 +161,7 @@ export class PreviewWindow implements AppWindow {
       this.pin.dispose()
       this.didClose.fire()
       this.didClose.dispose()
+      this.didScroll.dispose()
     })
     keepPageInPlace(win.webContents)
   }

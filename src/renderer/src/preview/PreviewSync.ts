@@ -1,25 +1,27 @@
 import type { AstaBridge } from '@shared/ipc/bridge'
 import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
+import type { Settings } from '@shared/settings/schema'
 import type { EditorController } from '../editor/EditorController'
-import type { EditorScrollPosition } from '../editor/EditorScrollPosition'
+import type { EditorScroller } from '../editor/EditorScroller'
 import type { SettingsStore } from '../settings/SettingsStore'
 import type { WindowStateStore } from '../window/WindowStateStore'
 
 /** Pause in typing after which the preview is updated. */
 const DELAY_MS = 150
 
-const FOLLOW_SETTING = 'markdown.preview.scrollPreviewWithEditor'
-
 /**
- * Keeps the document's preview window up to date while one is open: sends it
- * the text after each pause in typing, and where the editor is scrolled to
- * (when the setting says the preview follows). With no preview open, nothing
- * is sent.
+ * The editor's side of its preview window, while one is open: sends it the
+ * text after each pause in typing, and keeps the two scrolled to the same
+ * place, each way as the settings say. With no preview open, nothing is sent.
  *
- * Two kinds of scroll news, because the preview stops following when the user
- * scrolls it: a scroll of the editor means "follow me" (preview:setScroll),
- * while the position sent with the text only keeps a preview that follows in
- * place as the text changes.
+ * Scrolling: the window the user touched last leads, the other follows, and
+ * only the leader reports its scrolling, so the two never chase each other.
+ * - The editor scrolls (preview:setScroll): "follow me". The preview stops
+ *   following once the user scrolls it.
+ * - The position sent with the text only keeps a preview that follows in
+ *   place as the text changes.
+ * - The user scrolls the preview (preview:scrolled): the editor follows
+ *   (EditorScroller), until the user touches the editor.
  *
  * Main opens the preview with the text as it is then; the text is sent again as
  * soon as this side learns the preview is open, in case of typing meanwhile.
@@ -27,22 +29,29 @@ const FOLLOW_SETTING = 'markdown.preview.scrollPreviewWithEditor'
 export class PreviewSync {
   private timer: ReturnType<typeof setTimeout> | undefined
   private open: boolean
-  private follows: boolean
+  /** The preview follows the editor's scrolling. */
+  private previewFollows: boolean
+  /** The editor follows the preview's scrolling. */
+  private editorFollows: boolean
 
   constructor(
     private readonly bridge: AstaBridge,
     private readonly editor: EditorController,
-    private readonly scroll: EditorScrollPosition,
+    private readonly scroller: EditorScroller,
     window: WindowStateStore,
     settings: SettingsStore
   ) {
     this.open = window.current.previewOpen
-    this.follows = settings.current[FOLLOW_SETTING]
+    this.previewFollows = settings.current['markdown.preview.scrollPreviewWithEditor']
+    this.editorFollows = settings.current['markdown.preview.scrollEditorWithPreview']
     window.subscribe(() => this.setOpen(window.current.previewOpen))
-    settings.subscribe(() => this.setFollows(settings.current[FOLLOW_SETTING]))
+    settings.subscribe(() => this.settingsChanged(settings.current))
     editor.onDidChangeDocument(() => this.schedule())
-    scroll.onDidScroll((position) => {
-      if (this.open && this.follows) this.sendScroll(position)
+    scroller.onDidScroll((position) => {
+      if (this.open && this.previewFollows) this.sendScroll(position)
+    })
+    bridge.on('preview:scrolled', (position) => {
+      if (this.open && this.editorFollows) scroller.follow(position)
     })
   }
 
@@ -52,23 +61,31 @@ export class PreviewSync {
    */
   documentReplaced(): void {
     clearTimeout(this.timer)
-    if (this.open && this.follows) this.followFromHere()
+    this.scroller.follow(null)
+    if (this.open && this.previewFollows) this.followFromHere()
   }
 
   private setOpen(open: boolean): void {
     if (open === this.open) return
     this.open = open
-    if (!open) return clearTimeout(this.timer)
+    if (!open) {
+      clearTimeout(this.timer)
+      this.scroller.follow(null)
+      return
+    }
     this.sendText()
-    if (this.follows) this.followFromHere()
+    if (this.previewFollows) this.followFromHere()
   }
 
-  private setFollows(follows: boolean): void {
-    if (follows === this.follows) return
-    this.follows = follows
-    if (!this.open) return
-    if (follows) this.followFromHere()
-    else this.sendScroll(null)
+  private settingsChanged(settings: Settings): void {
+    const previewFollows = settings['markdown.preview.scrollPreviewWithEditor']
+    if (previewFollows !== this.previewFollows) {
+      this.previewFollows = previewFollows
+      if (this.open && previewFollows) this.followFromHere()
+      else if (this.open) this.sendScroll(null)
+    }
+    this.editorFollows = settings['markdown.preview.scrollEditorWithPreview']
+    if (!this.editorFollows) this.scroller.follow(null)
   }
 
   private schedule(): void {
@@ -79,7 +96,7 @@ export class PreviewSync {
 
   private sendText(): void {
     clearTimeout(this.timer)
-    const scroll = this.follows ? this.position() : null
+    const scroll = this.previewFollows ? this.position() : null
     void this.bridge.invoke('preview:setText', { text: this.editor.document.toString(), scroll })
   }
 
@@ -95,6 +112,6 @@ export class PreviewSync {
 
   /** Null while the editor is not shown: the preview keeps its place. */
   private position(): SourceScrollPosition | null {
-    return this.scroll.read() ?? null
+    return this.scroller.read() ?? null
   }
 }

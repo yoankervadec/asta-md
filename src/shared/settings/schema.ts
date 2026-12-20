@@ -130,6 +130,13 @@ export const settingsSchema = z.object({
       'Scroll the preview along with the editor. Scrolling the preview yourself stops it ' +
         'following until the editor scrolls again.'
     ),
+  'markdown.preview.scrollEditorWithPreview': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Scroll the editor along with the preview when you scroll the preview. Touching the ' +
+        'editor (scrolling, clicking, typing) stops it following.'
+    ),
 
   'workbench.statusBar.visible': z
     .boolean()

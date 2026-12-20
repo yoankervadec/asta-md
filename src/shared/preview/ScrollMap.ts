@@ -1,16 +1,18 @@
 /*
- * Scroll sync: the preview follows the editor through positions in the text,
- * not pixels, since the two show the same text at different heights.
+ * Scroll sync: the preview and the editor follow each other through positions
+ * in the text, not pixels, since the two show the same text at different
+ * heights.
  *
- * The editor reports a SourceScrollPosition: the line at an anchor in its
- * viewport, and where that anchor is. The anchor slides with the scroll, from
- * the top of the viewport at the top of the document to its bottom at the end
- * (viewportFraction), so both windows reach their top and their bottom
- * together. The preview puts the same line at the same place in its own
- * viewport, using a ScrollMap of its rendered blocks.
+ * The window being scrolled reports a SourceScrollPosition: the line at an
+ * anchor in its viewport, and where that anchor is. The anchor slides with the
+ * scroll, from the top of the viewport at the top of the document to its
+ * bottom at the end (viewportFraction), so both windows reach their top and
+ * their bottom together. The other window puts the same line at the same place
+ * in its own viewport. The preview finds lines in its page with a ScrollMap of
+ * its rendered blocks, both ways (heightAt, lineAt).
  */
 
-/** Where an editor is scrolled to, as a place in its text. */
+/** Where a window is scrolled to, as a place in the document's text. */
 export interface SourceScrollPosition {
   /**
    * The line at the anchor, 0-based and fractional: 2.5 is halfway down the
@@ -116,8 +118,35 @@ export class ScrollMap {
   }
 
   /**
-   * The scroll offset that puts the position's line where it is in the
-   * editor's viewport, in a viewport `clientHeight` high.
+   * The (fractional) line shown at a height: the inverse of heightAt. Where
+   * several lines share a height (nothing rendered between them), the last.
+   */
+  lineAt(height: number): number {
+    const { lines, heights } = this
+    const last = lines.length - 1
+    if (height >= heights[last]) return lines[last]
+    if (height < heights[0]) return lines[0]
+    // The last point at or above the height: the next one is strictly below it.
+    let low = 0
+    let high = last
+    while (high - low > 1) {
+      const middle = (low + high) >> 1
+      if (heights[middle] <= height) low = middle
+      else high = middle
+    }
+    const progress = (height - heights[low]) / (heights[high] - heights[low])
+    return lines[low] + progress * (lines[high] - lines[low])
+  }
+
+  /** Where this page, `clientHeight` high and scrolled to `scrollTop`, is: the inverse of scrollTopFor. */
+  positionAt(scrollTop: number, clientHeight: number): SourceScrollPosition {
+    const viewport = viewportFraction(scrollTop, this.heights.at(-1)!, clientHeight)
+    return { line: this.lineAt(scrollTop + viewport * clientHeight), viewport }
+  }
+
+  /**
+   * The scroll offset that puts the position's line where it is in the other
+   * window's viewport, in a viewport `clientHeight` high.
    */
   scrollTopFor(position: SourceScrollPosition, clientHeight: number): number {
     const max = Math.max(this.heights.at(-1)! - clientHeight, 0)
