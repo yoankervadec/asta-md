@@ -132,6 +132,20 @@ export abstract class MenuBuilder {
     }
   }
 
+  /** The window presets, as macOS names them (Window > Move & Resize). */
+  protected moveAndResizeMenu(): MenuItemConstructorOptions {
+    return {
+      label: 'Move & Resize',
+      submenu: [
+        this.command('moveWindowLeftThird'),
+        this.command('moveWindowRightThird'),
+        this.separator,
+        this.command('moveWindowFullHeight'),
+        this.command('moveWindowFullWidth')
+      ]
+    }
+  }
+
   protected viewMenu(): MenuItemConstructorOptions {
     return {
       label: 'View',

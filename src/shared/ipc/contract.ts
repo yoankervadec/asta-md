@@ -204,11 +204,18 @@ export interface PreviewInitialState {
   readonly components: readonly ComponentSource[]
   /** The document's environment, null without one. */
   readonly environment: string | null
+  /** The preview window is kept on top (it is pinned apart from its document). */
+  readonly pinned: boolean
 }
 
 /** Preview -> main, with a response. */
 export interface PreviewApi {
   'preview:getInitialState': () => PreviewInitialState
+  /**
+   * Run a command in the preview window (its pin button...). It acts on the
+   * preview where it is about the window, and on its document otherwise.
+   */
+  'preview:executeCommand': (id: CommandId) => void
 }
 
 /** Main -> preview, fire and forget. */
@@ -219,6 +226,8 @@ export interface PreviewEvents {
   'preview:styles': (styles: UserStyleSheets) => void
   'preview:components': (components: readonly ComponentSource[]) => void
   'preview:environment': (name: string | null) => void
+  /** The preview window was pinned or unpinned. */
+  'preview:pinned': (pinned: boolean) => void
 }
 
 /** The preview answers no requests from main. */

@@ -12,13 +12,16 @@ import { RendererConnection } from '../ipc/RendererConnection'
 import type { Platform } from '../platform/Platform'
 import type { AppWindow } from './AppWindow'
 import { keepPageInPlace, loadPage } from './pages'
-import { previewBounds } from './windowLayout'
+import { WindowPin } from './WindowPin'
+import { previewBounds, type Bounds } from './windowLayout'
 
 export interface PreviewWindowOptions {
   readonly document: DocumentInfo
   readonly text: string
   /** The document window it belongs to: the preview opens beside it. */
   readonly besides: BrowserWindow
+  /** Where it opens instead, when given. */
+  readonly bounds?: Bounds
 }
 
 /**
@@ -31,6 +34,8 @@ export interface PreviewWindowOptions {
  */
 export class PreviewWindow implements AppWindow {
   readonly browserWindow: BrowserWindow
+  /** Pinned on its own, whether its document is pinned or not. Starts unpinned. */
+  readonly pin: WindowPin
   private readonly page: RendererConnection<PreviewEvents, PreviewRequests>
 
   private document: DocumentInfo
@@ -48,7 +53,7 @@ export class PreviewWindow implements AppWindow {
 
     const besides = options.besides.getBounds()
     this.browserWindow = new BrowserWindow({
-      ...previewBounds(besides, screen.getDisplayMatching(besides).workArea),
+      ...(options.bounds ?? previewBounds(besides, screen.getDisplayMatching(besides).workArea)),
       minWidth: 320,
       minHeight: 200,
       show: false,
@@ -67,8 +72,11 @@ export class PreviewWindow implements AppWindow {
     this.updateTitle()
 
     const environment = deps.environment
+    this.pin = new WindowPin(this.browserWindow, deps.platform, environment)
+    this.pin.onDidChange((pinned) => this.page.emit('preview:pinned', pinned))
     this.subscriptions.push(
       environment.onDidChange(() => {
+        this.pin.apply()
         this.page.emit('preview:styles', environment.previewStyles)
         this.page.emit('preview:components', environment.components)
         this.page.emit('preview:environment', environment.name)
@@ -86,7 +94,8 @@ export class PreviewWindow implements AppWindow {
       text: this.text,
       styles: environment.previewStyles,
       components: environment.components,
-      environment: environment.name
+      environment: environment.name,
+      pinned: this.pin.pinned
     }
   }
 
@@ -124,6 +133,7 @@ export class PreviewWindow implements AppWindow {
     win.on('closed', () => {
       this.page.dispose()
       for (const dispose of this.subscriptions) dispose()
+      this.pin.dispose()
       this.didClose.fire()
       this.didClose.dispose()
     })

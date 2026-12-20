@@ -10,7 +10,7 @@ export class MacMenuBuilder extends MenuBuilder {
       this.selectionMenu(),
       // Format and the rest will be added here in later phases.
       this.viewMenu(),
-      { role: 'windowMenu' },
+      this.windowMenu(),
       { role: 'help', submenu: [] }
     ]
   }
@@ -23,6 +23,21 @@ export class MacMenuBuilder extends MenuBuilder {
         submenu: [{ label: 'Clear Menu', role: 'clearRecentDocuments' }]
       }
     ]
+  }
+
+  /** macOS's Window menu (the open windows are listed after these), with the presets. */
+  private windowMenu(): MenuItemConstructorOptions {
+    return {
+      role: 'windowMenu',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        this.separator,
+        this.moveAndResizeMenu(),
+        this.separator,
+        { role: 'front' }
+      ]
+    }
   }
 
   private appMenu(): MenuItemConstructorOptions {

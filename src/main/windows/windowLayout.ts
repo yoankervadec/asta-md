@@ -62,6 +62,42 @@ export function sideBySideBounds(workArea: Bounds): { document: Bounds; preview:
 }
 
 /**
+ * The places a window can be sent to with one command, on its own screen:
+ *   leftThird / rightThird  a third of the screen's width, at full height
+ *   fullHeight              full height; keeps its left edge and width
+ *   fullWidth               full width; keeps its top edge and height
+ */
+export type WindowPreset = 'leftThird' | 'rightThird' | 'fullHeight' | 'fullWidth'
+
+/**
+ * Where a window goes for a preset. What the preset keeps (the width for Full
+ * Height...) is kept, except that the window stays on the screen: too wide, it
+ * is narrowed; hanging off an edge, it is moved just enough to be back on it.
+ * An odd pixel of the screen's width goes to the other two thirds.
+ */
+export function presetBounds(preset: WindowPreset, window: Bounds, workArea: Bounds): Bounds {
+  const third = Math.floor(workArea.width / 3)
+  const right = workArea.x + workArea.width
+  const bottom = workArea.y + workArea.height
+  switch (preset) {
+    case 'leftThird':
+      return { x: workArea.x, y: workArea.y, width: third, height: workArea.height }
+    case 'rightThird':
+      return { x: right - third, y: workArea.y, width: third, height: workArea.height }
+    case 'fullHeight': {
+      const width = Math.min(window.width, workArea.width)
+      const x = clamp(window.x, workArea.x, right - width)
+      return { x, y: workArea.y, width, height: workArea.height }
+    }
+    case 'fullWidth': {
+      const height = Math.min(window.height, workArea.height)
+      const y = clamp(window.y, workArea.y, bottom - height)
+      return { x: workArea.x, y, width: workArea.width, height }
+    }
+  }
+}
+
+/**
  * Where a window saved in an earlier session goes now that the screens may have
  * changed (a display unplugged, a smaller resolution). It goes on the screen it
  * overlaps most, else the nearest one, shrunk to fit if needed and moved just

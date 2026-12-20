@@ -1,4 +1,4 @@
-import { BrowserWindow, app, dialog, nativeTheme, screen } from 'electron'
+import { BrowserWindow, app, dialog, nativeTheme } from 'electron'
 import { basename, join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
@@ -24,7 +24,9 @@ import type { UserStyleService } from '../styles/UserStyleService'
 import type { AppWindow } from './AppWindow'
 import { keepPageInPlace, loadPage } from './pages'
 import { PreviewWindow } from './PreviewWindow'
-import { sideBySideBounds } from './windowLayout'
+import type { WindowArranger } from './WindowArranger'
+import { WindowPin } from './WindowPin'
+import { sideBySideBounds, type Bounds } from './windowLayout'
 
 export const MARKDOWN_FILTERS: Electron.FileFilter[] = [
   { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
@@ -41,6 +43,8 @@ export interface DocumentWindowDeps {
   readonly components: ComponentFolder
   /** Told about every file opened or saved. */
   readonly recentFiles: RecentFiles
+  /** Places the document and its preview side by side. */
+  readonly arranger: WindowArranger
 }
 
 export interface DocumentWindowOptions {
@@ -84,15 +88,17 @@ export class DocumentWindow implements AppWindow {
   readonly onDidClose = this.didClose.event
   readonly onDidCancelClose = this.didCancelClose.event
   readonly onDidConfirmClose = this.didConfirmClose.event
-  private readonly didChangeWindowState = new Emitter<WindowState>()
-  readonly onDidChangeWindowState = this.didChangeWindowState.event
+  /** Fired with the window whose pin changed: this one, or its preview. */
+  private readonly didChangePin = new Emitter<AppWindow>()
+  readonly onDidChangePin = this.didChangePin.event
+  /** Kept above other windows or not; the preview has a pin of its own. */
+  readonly pin: WindowPin
 
   private filePath: string | null
   private readonly untitledName: string
   /** Text handed to the renderer once at startup, then released. */
   private initialContent: string
   private dirty = false
-  private alwaysOnTop = false
   private previewWindow: PreviewWindow | undefined
   private closeConfirmed = false
   private closePromptOpen = false
@@ -105,7 +111,6 @@ export class DocumentWindow implements AppWindow {
     this.filePath = options.filePath
     this.initialContent = options.content
     this.untitledName = options.untitledName
-    this.alwaysOnTop = options.alwaysOnTop ?? false
 
     this.browserWindow = new BrowserWindow({
       width: 760,
@@ -130,6 +135,16 @@ export class DocumentWindow implements AppWindow {
 
     this.environment = new WindowEnvironment(deps, this.filePath, options.content)
     this.environmentReady = this.environment.refresh()
+    this.pin = new WindowPin(
+      this.browserWindow,
+      deps.platform,
+      this.environment,
+      options.alwaysOnTop ?? false
+    )
+    this.pin.onDidChange(() => {
+      this.publishWindowState()
+      this.didChangePin.fire(this)
+    })
     this.applySettings(this.environment.settings)
     this.subscriptions.push(
       this.environment.onDidChange(() => {
@@ -171,7 +186,7 @@ export class DocumentWindow implements AppWindow {
   }
 
   get windowState(): WindowState {
-    return { alwaysOnTop: this.alwaysOnTop, previewOpen: this.previewWindow !== undefined }
+    return { alwaysOnTop: this.pin.pinned, previewOpen: this.previewWindow !== undefined }
   }
 
   /** The document's preview window, while it is open. */
@@ -189,7 +204,7 @@ export class DocumentWindow implements AppWindow {
     return {
       path: this.filePath,
       bounds: this.browserWindow.getNormalBounds(),
-      pinned: this.alwaysOnTop
+      pinned: this.pin.pinned
     }
   }
 
@@ -236,16 +251,6 @@ export class DocumentWindow implements AppWindow {
     this.updateRepresentation()
   }
 
-  toggleAlwaysOnTop(): void {
-    this.setAlwaysOnTop(!this.alwaysOnTop)
-  }
-
-  setAlwaysOnTop(on: boolean): void {
-    this.alwaysOnTop = on
-    this.applySettings(this.environment.settings)
-    this.publishWindowState()
-  }
-
   /**
    * Opens the preview beside the document, with the text as it is now, or
    * brings it to the front when it is already open.
@@ -258,35 +263,40 @@ export class DocumentWindow implements AppWindow {
   /**
    * Opens the preview if needed, then gives the document the left half of its
    * screen and the preview the right half, both at full height. The document
-   * keeps the focus, to go on typing.
+   * keeps the focus, to go on typing. A preview opened here opens in its place,
+   * rather than beside the document and then moved.
    */
   async showPreviewToSide(): Promise<void> {
-    const preview = await this.openPreview()
+    const arranger = this.deps.arranger
+    const bounds = sideBySideBounds(arranger.workAreaOf(this.browserWindow))
+    const preview = await this.openPreview(bounds.preview)
     if (!preview) return
-    await Promise.all([leaveFullScreen(this.browserWindow), leaveFullScreen(preview.browserWindow)])
-    const workArea = screen.getDisplayMatching(this.browserWindow.getBounds()).workArea
-    const bounds = sideBySideBounds(workArea)
-    this.browserWindow.setBounds(bounds.document)
-    preview.browserWindow.setBounds(bounds.preview)
+    await Promise.all([
+      arranger.moveTo(this.browserWindow, bounds.document),
+      arranger.moveTo(preview.browserWindow, bounds.preview)
+    ])
+    if (this.browserWindow.isDestroyed() || preview.browserWindow.isDestroyed()) return
     preview.browserWindow.showInactive()
     this.focus()
   }
 
   /**
-   * The preview, opened with the text as it is now if it was not open.
-   * Undefined if the document closed meanwhile.
+   * The preview, opened with the text as it is now if it was not open: at
+   * `bounds` when given, else beside the document. Undefined if the document
+   * closed meanwhile.
    */
-  private async openPreview(): Promise<PreviewWindow | undefined> {
+  private async openPreview(bounds?: Bounds): Promise<PreviewWindow | undefined> {
     if (this.previewWindow) return this.previewWindow
     const text = await this.renderer.request('document:getText')
     // Opened or closed while waiting for the text.
     if (this.previewWindow || this.browserWindow.isDestroyed()) return this.previewWindow
 
     const preview = new PreviewWindow(
-      { document: this.info, text, besides: this.browserWindow },
+      { document: this.info, text, besides: this.browserWindow, bounds },
       { platform: this.deps.platform, environment: this.environment }
     )
     this.previewWindow = preview
+    preview.pin.onDidChange(() => this.didChangePin.fire(preview))
     preview.onDidClose(() => {
       this.previewWindow = undefined
       this.publishWindowState()
@@ -363,7 +373,6 @@ export class DocumentWindow implements AppWindow {
 
   private publishWindowState(): void {
     this.renderer.emit('window:stateChanged', this.windowState)
-    this.didChangeWindowState.fire(this.windowState)
   }
 
   private setPath(newPath: string): void {
@@ -381,15 +390,7 @@ export class DocumentWindow implements AppWindow {
       this.browserWindow,
       Math.round(TITLE_BAR_HEIGHT * uiScale(settings['editor.fontSize']))
     )
-    const pinned = this.alwaysOnTop
-    this.deps.platform.setFloating(
-      this.browserWindow,
-      pinned,
-      settings['window.pinnedOverFullScreen']
-    )
-    this.browserWindow.setOpacity(
-      pinned ? settings['window.pinnedOpacity'] : settings['window.opacity']
-    )
+    this.pin.apply()
   }
 
   private updateRepresentation(): void {
@@ -414,6 +415,8 @@ export class DocumentWindow implements AppWindow {
       this.renderer.dispose()
       for (const dispose of this.subscriptions) dispose()
       this.environment.dispose()
+      this.pin.dispose()
+      this.didChangePin.dispose()
       this.didClose.fire()
     })
 
@@ -463,19 +466,4 @@ export class DocumentWindow implements AppWindow {
       this.closePromptOpen = false
     }
   }
-}
-
-/**
- * Brings a window back to a normal, movable state: out of full screen (once the
- * animation has ended), unmaximized, restored.
- */
-async function leaveFullScreen(window: BrowserWindow): Promise<void> {
-  if (window.isFullScreen()) {
-    await new Promise<void>((resolve) => {
-      window.once('leave-full-screen', () => resolve())
-      window.setFullScreen(false)
-    })
-  }
-  if (window.isMaximized()) window.unmaximize()
-  if (window.isMinimized()) window.restore()
 }

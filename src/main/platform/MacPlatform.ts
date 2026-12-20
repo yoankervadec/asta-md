@@ -1,4 +1,4 @@
-import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
+import type { BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
 import { MacContextMenuBuilder } from '../menu/MacContextMenuBuilder'
@@ -35,6 +35,12 @@ export class MacPlatform implements Platform {
     window.setRepresentedFilename(document.filePath ?? '')
     // Draws the dot in the red close button.
     window.setDocumentEdited(edited)
+  }
+
+  moveWindow(window: BrowserWindow, bounds: Rectangle): void {
+    // A zoomed (maximized) window is simply given its new frame: unmaximize()
+    // first would play macOS's zoom animation before the move.
+    window.setBounds(bounds, false)
   }
 
   setFloating(window: BrowserWindow, floating: boolean, overFullScreen: boolean): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitOnScreen, previewBounds, sideBySideBounds } from './windowLayout'
+import { fitOnScreen, presetBounds, previewBounds, sideBySideBounds } from './windowLayout'
 
 const screen = { x: 0, y: 25, width: 1600, height: 1000 }
 
@@ -102,5 +102,69 @@ describe('fitOnScreen', () => {
   it('changes nothing without screens', () => {
     const window = { x: 5000, y: 5000, width: 700, height: 600 }
     expect(fitOnScreen(window, [])).toEqual(window)
+  })
+})
+
+describe('presetBounds', () => {
+  const window = { x: 400, y: 200, width: 700, height: 500 }
+  // A screen whose width does not divide by three, and not at the origin.
+  const area = { x: 100, y: 25, width: 1601, height: 1000 }
+
+  it('puts the window in the left third, at full height', () => {
+    expect(presetBounds('leftThird', window, area)).toEqual({
+      x: 100,
+      y: 25,
+      width: 533,
+      height: 1000
+    })
+  })
+
+  it('puts the window in the right third, against the right edge', () => {
+    expect(presetBounds('rightThird', window, area)).toEqual({
+      x: 1168,
+      y: 25,
+      width: 533,
+      height: 1000
+    })
+  })
+
+  it('makes the window full height, keeping its left edge and width', () => {
+    expect(presetBounds('fullHeight', window, area)).toEqual({
+      x: 400,
+      y: 25,
+      width: 700,
+      height: 1000
+    })
+  })
+
+  it('makes the window full width, keeping its top edge and height', () => {
+    expect(presetBounds('fullWidth', window, area)).toEqual({
+      x: 100,
+      y: 200,
+      width: 1601,
+      height: 500
+    })
+  })
+
+  it('brings back on screen a window hanging off its edge', () => {
+    const offRight = { x: 1500, y: 900, width: 700, height: 500 }
+    expect(presetBounds('fullHeight', offRight, area)).toMatchObject({ x: 1001, width: 700 })
+    expect(presetBounds('fullWidth', offRight, area)).toMatchObject({ y: 525, height: 500 })
+  })
+
+  it('narrows a window wider than the screen to full height', () => {
+    const wide = { x: 0, y: 0, width: 2000, height: 1200 }
+    expect(presetBounds('fullHeight', wide, area)).toEqual({
+      x: 100,
+      y: 25,
+      width: 1601,
+      height: 1000
+    })
+    expect(presetBounds('fullWidth', wide, area)).toEqual({
+      x: 100,
+      y: 25,
+      width: 1601,
+      height: 1000
+    })
   })
 })

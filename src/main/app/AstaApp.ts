@@ -28,6 +28,7 @@ import { AppStateStore } from '../state/AppStateStore'
 import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
+import { WindowArranger } from '../windows/WindowArranger'
 import { WindowManager } from '../windows/WindowManager'
 import { WindowSession } from '../windows/WindowSession'
 import { filesFromArgv } from './CommandLine'
@@ -43,6 +44,7 @@ export class AstaApp {
   private readonly platform = createPlatform()
   private readonly files = new TextFileService()
   private readonly commands = new CommandService()
+  private readonly arranger = new WindowArranger(this.platform)
   private settings!: SettingsService
   private styles!: UserStyleService
   private environments!: EnvironmentService
@@ -140,6 +142,7 @@ export class AstaApp {
       environments: this.environments,
       components: this.components,
       recentFiles: this.recentFiles,
+      arranger: this.arranger,
       state: this.state
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
@@ -152,7 +155,7 @@ export class AstaApp {
     this.registerIpc()
     this.registerCommands([
       new FileCommands(this.windows),
-      new WindowCommands(),
+      new WindowCommands(this.arranger),
       new PreviewCommands(),
       new SettingsCommands(this.windows, this.settings, this.styles),
       new FontSizeCommands(this.windows, this.settings),
@@ -241,6 +244,10 @@ export class AstaApp {
     )
     router.handle('preview:setText', (window, text) => window.preview?.setText(text))
     router.handlePreview('preview:getInitialState', (preview) => preview.initialState)
+    router.handlePreview('preview:executeCommand', async (preview, id) => {
+      const document = this.windows.targetOf(preview.browserWindow)?.document
+      await this.commands.execute(id, { window: document, surface: preview })
+    })
   }
 
   private registerCommands(contributions: readonly CommandContribution[]): void {
@@ -258,15 +265,18 @@ export class AstaApp {
     app.on('browser-window-focus', () => this.syncMenuState())
   }
 
-  /** Reflect the focused window's state in checkable menu items. */
+  /**
+   * Reflect the focused window's state in checkable menu items. The pin is the
+   * focused window's own, be it a document or a preview.
+   */
   private syncMenuState(): void {
     const item = Menu.getApplicationMenu()?.getMenuItemById(Commands.toggleAlwaysOnTop.id)
-    if (item) item.checked = this.windows.focused()?.windowState.alwaysOnTop ?? false
+    if (item) item.checked = this.windows.focusedTarget()?.surface.pin.pinned ?? false
   }
 
   private watchWindow(window: DocumentWindow): void {
-    window.onDidChangeWindowState(() => {
-      if (BrowserWindow.getFocusedWindow() === window.browserWindow) this.syncMenuState()
+    window.onDidChangePin((surface) => {
+      if (BrowserWindow.getFocusedWindow() === surface.browserWindow) this.syncMenuState()
     })
     // The user cancelled a "save changes?" prompt: abandon the quit.
     window.onDidCancelClose(() => {

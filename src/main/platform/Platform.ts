@@ -1,4 +1,4 @@
-import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
+import type { BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
@@ -20,6 +20,12 @@ export interface Platform {
 
   /** Show which file a window edits and whether it has unsaved changes. */
   representDocument(window: BrowserWindow, document: DocumentInfo, edited: boolean): void
+
+  /**
+   * Moves and resizes a window in one step, at once: never animated, as it
+   * follows a key press. The window is out of full screen already.
+   */
+  moveWindow(window: BrowserWindow, bounds: Rectangle): void
 
   /** Keep a window above others (or stop doing so). */
   setFloating(window: BrowserWindow, floating: boolean, overFullScreen: boolean): void

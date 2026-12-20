@@ -1,4 +1,9 @@
-import { nativeTheme, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
+import {
+  nativeTheme,
+  type BrowserWindow,
+  type BrowserWindowConstructorOptions,
+  type Rectangle
+} from 'electron'
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { ContextMenuBuilder } from '../menu/ContextMenuBuilder'
@@ -33,6 +38,12 @@ export class WindowsPlatform implements Platform {
   representDocument(window: BrowserWindow, document: DocumentInfo, edited: boolean): void {
     // Shown in the taskbar. The window's own title bar is drawn by the renderer.
     window.setTitle(`${edited ? '* ' : ''}${document.displayName} - Asta`)
+  }
+
+  moveWindow(window: BrowserWindow, bounds: Rectangle): void {
+    // A maximized window keeps its maximized size until it is restored.
+    if (window.isMaximized()) window.unmaximize()
+    window.setBounds(bounds, false)
   }
 
   setFloating(window: BrowserWindow, floating: boolean): void {

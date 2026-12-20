@@ -101,6 +101,12 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
 
   // Window. Ctrl+Cmd is where macOS puts window actions (Ctrl+Cmd+F: full screen).
   { key: 'ctrl+alt+t', mac: 'ctrl+cmd+t', command: Commands.toggleAlwaysOnTop.id },
+  // Presets on the arrows: Ctrl+Option on macOS (free there, though Rectangle
+  // takes them by default); Ctrl+Alt+Shift elsewhere, as Ctrl+Alt+Up/Down add cursors.
+  { key: 'ctrl+alt+shift+left', mac: 'ctrl+alt+left', command: Commands.moveWindowLeftThird.id },
+  { key: 'ctrl+alt+shift+right', mac: 'ctrl+alt+right', command: Commands.moveWindowRightThird.id },
+  { key: 'ctrl+alt+shift+up', mac: 'ctrl+alt+up', command: Commands.moveWindowFullHeight.id },
+  { key: 'ctrl+alt+shift+down', mac: 'ctrl+alt+down', command: Commands.moveWindowFullWidth.id },
 
   // Preferences
   { key: 'ctrl+,', mac: 'cmd+,', command: Commands.openSettingsJson.id }

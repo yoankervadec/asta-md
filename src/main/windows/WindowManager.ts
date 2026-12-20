@@ -55,8 +55,13 @@ export class WindowManager implements WindowLookup {
 
   /** The document of the focused window, be it the document's window or its preview. */
   focused(): DocumentWindow | undefined {
+    return this.focusedTarget()?.document
+  }
+
+  /** The focused window of ours, and its document. */
+  focusedTarget(): WindowTarget | undefined {
     const focused = BrowserWindow.getFocusedWindow()
-    return focused ? this.targetOf(focused)?.document : undefined
+    return focused ? this.targetOf(focused) : undefined
   }
 
   fromBrowserWindow(browserWindow: BrowserWindow): DocumentWindow | undefined {

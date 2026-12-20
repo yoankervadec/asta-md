@@ -19,7 +19,8 @@ export class WindowsMenuBuilder extends MenuBuilder {
       },
       this.editMenu(),
       this.selectionMenu(),
-      this.viewMenu()
+      this.viewMenu(),
+      { label: 'Window', submenu: [this.moveAndResizeMenu()] }
     ]
   }
 }

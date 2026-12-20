@@ -1,5 +1,8 @@
 import { ComponentExpander, type MarkdownRenderer } from '@shared/components/ComponentExpander'
 import { ComponentSet } from '@shared/components/ComponentSet'
+import { Commands } from '@shared/commands/commands'
+import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
+import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { PreviewBridge } from '@shared/ipc/bridge'
 import type { PreviewInitialState } from '@shared/ipc/contract'
 import { DocumentResources } from '@shared/preview/DocumentResources'
@@ -32,7 +35,14 @@ export class PreviewPage {
   private constructor(bridge: PreviewBridge, root: HTMLElement, initial: PreviewInitialState) {
     this.text = initial.text
     this.components = ComponentSet.fromSources(initial.components)
-    this.view = new PreviewView(root, initial.os)
+    const toggleAlwaysOnTop = Commands.toggleAlwaysOnTop.id
+    this.view = new PreviewView(root, initial.os, {
+      pinned: initial.pinned,
+      shortcut: new KeybindingResolver(DEFAULT_KEYBINDINGS, initial.os)
+        .primaryFor(toggleAlwaysOnTop)
+        ?.toLabel(initial.os),
+      onToggle: () => void bridge.invoke('preview:executeCommand', toggleAlwaysOnTop)
+    })
     this.view.setDocument(initial.document)
     this.resources = new DocumentResources(initial.document.filePath)
     this.view.setEnvironment(initial.environment)
@@ -55,6 +65,7 @@ export class PreviewPage {
       this.render()
     })
     bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
+    bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
   }
 
   private render(): void {

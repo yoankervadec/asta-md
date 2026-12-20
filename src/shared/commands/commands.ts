@@ -201,6 +201,27 @@ export const Commands = defineCommands({
     title: 'Always on Top',
     category: 'View'
   },
+  // Window presets: the focused window only (a document, or its preview).
+  moveWindowLeftThird: {
+    id: 'asta.window.moveToLeftThird',
+    title: 'Left Third',
+    category: 'Window'
+  },
+  moveWindowRightThird: {
+    id: 'asta.window.moveToRightThird',
+    title: 'Right Third',
+    category: 'Window'
+  },
+  moveWindowFullHeight: {
+    id: 'asta.window.fullHeight',
+    title: 'Full Height',
+    category: 'Window'
+  },
+  moveWindowFullWidth: {
+    id: 'asta.window.fullWidth',
+    title: 'Full Width',
+    category: 'Window'
+  },
   toggleStatusBar: {
     id: 'workbench.action.toggleStatusbarVisibility',
     title: 'Status Bar',

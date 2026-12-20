@@ -2,10 +2,18 @@ import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
 
+/** What the title bar's pin button shows, and what a click on it does. */
+export interface PinButtonOptions {
+  readonly pinned: boolean
+  /** Shortcut label for the tooltip, when the command has one. */
+  readonly shortcut: string | undefined
+  readonly onToggle: () => void
+}
+
 /**
  * The preview window's page, as DOM: a title bar (draggable, with the document's
- * name) above the rendered document. It shows what it is given and decides
- * nothing; PreviewPage does the rendering.
+ * name and the window's pin button) above the rendered document. It shows what
+ * it is given and decides nothing; PreviewPage does the rendering.
  *
  * Plain DOM rather than React: the page is one static frame around HTML that
  * is replaced as a whole.
@@ -16,6 +24,8 @@ export class PreviewView {
   /** "Preview", after the document's name. */
   private readonly label: HTMLElement
   private readonly titleBar: HTMLElement
+  private readonly pinButton: HTMLButtonElement
+  private readonly pinShortcut: string | undefined
   private readonly scroller: HTMLElement
   private readonly content: HTMLElement
   /** The <style> blocks of the components in use, in the `components` layer. */
@@ -24,6 +34,7 @@ export class PreviewView {
   constructor(
     root: HTMLElement,
     os: OperatingSystem,
+    pin: PinButtonOptions,
     private readonly html: HTMLElement = document.documentElement
   ) {
     this.frame = element('div', 'preview-window')
@@ -34,7 +45,12 @@ export class PreviewView {
     this.content = element('article', 'preview-content')
     this.label = element('span', 'title-bar__label')
     this.label.textContent = 'Preview'
-    this.titleBar.append(this.title)
+    this.pinShortcut = pin.shortcut
+    this.pinButton = createPinButton(pin.onToggle)
+    const actions = element('div', 'title-bar__actions')
+    actions.append(this.pinButton)
+    this.titleBar.append(this.title, actions)
+    this.setPinned(pin.pinned)
     this.scroller.append(this.content)
     this.frame.append(this.titleBar, this.scroller)
     root.append(this.frame)
@@ -53,6 +69,17 @@ export class PreviewView {
   setDocument(document: DocumentInfo): void {
     this.title.replaceChildren(document.displayName, this.label)
     this.title.title = document.filePath ?? ''
+  }
+
+  /** The same pin as the editor's title bar: upright on an accent background when pinned. */
+  setPinned(pinned: boolean): void {
+    const label = pinned ? 'Stop keeping on top' : 'Keep on top'
+    this.pinButton.setAttribute('aria-pressed', String(pinned))
+    this.pinButton.setAttribute('aria-label', label)
+    this.pinButton.title = this.pinShortcut ? `${label} (${this.pinShortcut})` : label
+    this.pinButton
+      .querySelector('.pin-button__pin')
+      ?.setAttribute('fill', pinned ? 'currentColor' : 'none')
   }
 
   /** Names the environment on the root, for `[data-environment="lecture"]` rules. */
@@ -89,6 +116,42 @@ export class PreviewView {
     window.addEventListener('blur', update)
     update()
   }
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+/** The pin button, drawn as in the editor (PinButton.tsx). */
+function createPinButton(onToggle: () => void): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'title-bar__button pin-button'
+  // A click must not take the focus from the page's text selection.
+  button.addEventListener('mousedown', (event) => event.preventDefault())
+  button.addEventListener('click', onToggle)
+
+  const svg = document.createElementNS(SVG, 'svg')
+  setAttributes(svg, { viewBox: '0 0 16 16', width: '14', height: '14', 'aria-hidden': 'true' })
+  const pin = document.createElementNS(SVG, 'g')
+  setAttributes(pin, {
+    class: 'pin-button__pin',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round'
+  })
+  const head = document.createElementNS(SVG, 'rect')
+  setAttributes(head, { x: '5.5', y: '1.5', width: '5', height: '5.5', rx: '1' })
+  const needle = document.createElementNS(SVG, 'path')
+  setAttributes(needle, { d: 'M4 7h8M8 7v7.5' })
+  pin.append(head, needle)
+  svg.append(pin)
+  button.append(svg)
+  return button
+}
+
+function setAttributes(target: Element, attributes: Record<string, string>): void {
+  for (const [name, value] of Object.entries(attributes)) target.setAttribute(name, value)
 }
 
 function element(tag: string, className: string): HTMLElement {
