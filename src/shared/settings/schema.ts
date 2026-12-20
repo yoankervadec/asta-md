@@ -1,0 +1,55 @@
+import { z } from 'zod'
+
+/**
+ * Every user setting, with its type, default and description.
+ *
+ * Keys are flat and dotted, like VS Code's settings.json ("window.pinnedOpacity").
+ * Flat keys keep merging trivial: global settings, then an environment's, then a
+ * document's, each simply overriding keys of the previous layer.
+ *
+ * Adding a setting = adding one line here. The descriptions are meant to feed a
+ * settings UI and settings.json autocompletion later.
+ */
+export const settingsSchema = z.object({
+  'window.opacity': z
+    .number()
+    .min(0.2)
+    .max(1)
+    .default(1)
+    .describe('Window opacity, from 0.2 to 1.'),
+  'window.pinnedOpacity': z
+    .number()
+    .min(0.2)
+    .max(1)
+    .default(0.9)
+    .describe('Window opacity while the window is always on top, from 0.2 to 1.'),
+  'window.pinnedOverFullScreen': z
+    .boolean()
+    .default(false)
+    .describe(
+      'macOS: let an always-on-top window float over full-screen apps and follow you across Spaces.'
+    ),
+
+  'editor.fontFamily': z
+    .string()
+    .default('ui-monospace, "SF Mono", Menlo, Consolas, monospace')
+    .describe('Font family of the editor (any CSS font-family value).'),
+  'editor.fontSize': z.number().min(6).max(72).default(14).describe('Editor font size in pixels.'),
+  'editor.lineHeight': z
+    .number()
+    .min(1)
+    .max(3)
+    .default(1.6)
+    .describe('Editor line height, as a multiple of the font size.'),
+  'editor.padding': z
+    .number()
+    .min(0)
+    .max(200)
+    .default(24)
+    .describe('Space around the text, in pixels.')
+})
+
+export type Settings = z.infer<typeof settingsSchema>
+export type SettingKey = keyof Settings
+
+export const DEFAULT_SETTINGS: Settings = settingsSchema.parse({})

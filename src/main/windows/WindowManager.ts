@@ -1,0 +1,132 @@
+import { BrowserWindow, app, dialog, type WebContents } from 'electron'
+import { resolve } from 'node:path'
+import { Emitter } from '@shared/events/Emitter'
+import type { WindowLookup } from '../ipc/IpcRouter'
+import { DocumentWindow, MARKDOWN_FILTERS, type DocumentWindowDeps } from './DocumentWindow'
+
+/** Offset between a new window and the previous one, like macOS document apps. */
+const CASCADE_OFFSET = 22
+
+/**
+ * Creates and tracks document windows. Guarantees one window per file: opening a
+ * file that is already open focuses its window instead.
+ */
+export class WindowManager implements WindowLookup {
+  private readonly windows = new Set<DocumentWindow>()
+  private readonly byPath = new Map<string, DocumentWindow>()
+  private untitledCount = 0
+
+  private readonly didCreateWindow = new Emitter<DocumentWindow>()
+  private readonly didCloseWindow = new Emitter<DocumentWindow>()
+  readonly onDidCreateWindow = this.didCreateWindow.event
+  readonly onDidCloseWindow = this.didCloseWindow.event
+
+  constructor(private readonly deps: DocumentWindowDeps) {}
+
+  get count(): number {
+    return this.windows.size
+  }
+
+  all(): readonly DocumentWindow[] {
+    return [...this.windows]
+  }
+
+  focused(): DocumentWindow | undefined {
+    const focused = BrowserWindow.getFocusedWindow()
+    return focused ? this.fromBrowserWindow(focused) : undefined
+  }
+
+  fromBrowserWindow(browserWindow: BrowserWindow): DocumentWindow | undefined {
+    return this.all().find((w) => w.browserWindow === browserWindow)
+  }
+
+  fromWebContents(webContents: WebContents): DocumentWindow | undefined {
+    return this.all().find((w) => w.browserWindow.webContents === webContents)
+  }
+
+  createUntitled(): DocumentWindow {
+    this.untitledCount += 1
+    const untitledName = this.untitledCount === 1 ? 'Untitled' : `Untitled ${this.untitledCount}`
+    return this.create({ filePath: null, content: '', untitledName })
+  }
+
+  /** Shows the Open dialog, then opens every file picked. */
+  async showOpenDialog(): Promise<void> {
+    const result = await dialog.showOpenDialog({
+      properties: ['openFile', 'multiSelections'],
+      filters: MARKDOWN_FILTERS
+    })
+    if (result.canceled) return
+    for (const path of result.filePaths) await this.openFile(path)
+  }
+
+  async openFile(rawPath: string): Promise<DocumentWindow | undefined> {
+    const filePath = resolve(rawPath)
+    const existing = this.byPath.get(filePath)
+    if (existing) {
+      existing.focus()
+      return existing
+    }
+
+    let content: string
+    try {
+      content = await this.deps.files.read(filePath)
+    } catch (error) {
+      dialog.showErrorBox(
+        'The document could not be opened.',
+        `${filePath}\n\n${error instanceof Error ? error.message : String(error)}`
+      )
+      return undefined
+    }
+
+    // Like TextEdit: an empty, never-saved window in front is replaced by the file.
+    const replaced = this.focused()
+    const reuse = replaced?.isPristine ? replaced : undefined
+    const position = reuse ? this.positionOf(reuse) : undefined
+
+    const window = this.create({ filePath, content, untitledName: 'Untitled', position })
+    app.addRecentDocument(filePath)
+    reuse?.close()
+    return window
+  }
+
+  private create(options: ConstructorParameters<typeof DocumentWindow>[0]): DocumentWindow {
+    const window = new DocumentWindow(
+      { ...options, position: options.position ?? this.nextPosition() },
+      this.deps
+    )
+    this.windows.add(window)
+    if (options.filePath) this.byPath.set(resolve(options.filePath), window)
+
+    window.onDidChangePath(({ oldPath, newPath }) => {
+      if (oldPath) this.byPath.delete(resolve(oldPath))
+      // "Save As" over a file open in another window: that window now shows stale
+      // content. Phase 1 keeps the newest window as the owner of the path.
+      this.byPath.set(resolve(newPath), window)
+    })
+    window.onDidRequestOpen((path) => void this.openFile(path))
+    window.onDidClose(() => {
+      this.windows.delete(window)
+      if (window.path && this.byPath.get(resolve(window.path)) === window) {
+        this.byPath.delete(resolve(window.path))
+      }
+      this.didCloseWindow.fire(window)
+    })
+
+    this.didCreateWindow.fire(window)
+    return window
+  }
+
+  private positionOf(window: DocumentWindow): { x: number; y: number } {
+    const [x, y] = window.browserWindow.getPosition()
+    return { x, y }
+  }
+
+  /** Cascade from the focused window; let the OS centre the very first one. */
+  private nextPosition(): { x: number; y: number } | undefined {
+    const anchor = this.focused()
+    if (!anchor) return undefined
+    const { x, y } = this.positionOf(anchor)
+    return { x: x + CASCADE_OFFSET, y: y + CASCADE_OFFSET }
+  }
+}

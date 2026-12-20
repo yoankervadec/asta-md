@@ -1,0 +1,30 @@
+import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
+import type { DocumentInfo } from '@shared/ipc/contract'
+import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import type { MenuBuilder, MenuBuilderDeps } from '../menu/MenuBuilder'
+
+/**
+ * Everything that differs between operating systems lives behind this interface.
+ * The rest of the main process asks the platform instead of testing
+ * `process.platform`, so porting to a new OS means writing one new class.
+ */
+export interface Platform {
+  readonly os: OperatingSystem
+
+  /** macOS apps stay alive with no window open; Windows apps quit. */
+  readonly quitsWhenAllWindowsClosed: boolean
+
+  /** Title bar and frame options for a document window. */
+  windowChrome(): BrowserWindowConstructorOptions
+
+  /** Show which file a window edits and whether it has unsaved changes. */
+  representDocument(window: BrowserWindow, document: DocumentInfo, edited: boolean): void
+
+  /** Keep a window above others (or stop doing so). */
+  setFloating(window: BrowserWindow, floating: boolean, overFullScreen: boolean): void
+
+  createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder
+}
+
+/** Height of the custom title bar drawn by the renderer, in pixels. */
+export const TITLE_BAR_HEIGHT = 36

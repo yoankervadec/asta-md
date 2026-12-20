@@ -1,0 +1,43 @@
+import { nativeTheme, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
+import type { DocumentInfo } from '@shared/ipc/contract'
+import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import type { MenuBuilder, MenuBuilderDeps } from '../menu/MenuBuilder'
+import { WindowsMenuBuilder } from '../menu/WindowsMenuBuilder'
+import { TITLE_BAR_HEIGHT, type Platform } from './Platform'
+
+/**
+ * Windows (and, for now, Linux) behaviour. Not polished yet: the goal of this class
+ * at this stage is to keep the door open, not to be a finished port.
+ */
+export class WindowsPlatform implements Platform {
+  readonly quitsWhenAllWindowsClosed = true
+
+  constructor(readonly os: OperatingSystem = 'windows') {}
+
+  windowChrome(): BrowserWindowConstructorOptions {
+    return {
+      titleBarStyle: 'hidden',
+      // Native minimise/maximise/close buttons drawn over our title bar.
+      titleBarOverlay: {
+        color: '#00000000',
+        symbolColor: nativeTheme.shouldUseDarkColors ? '#ffffff' : '#000000',
+        height: TITLE_BAR_HEIGHT
+      },
+      // The menu bar stays reachable with Alt but does not clutter the window.
+      autoHideMenuBar: true
+    }
+  }
+
+  representDocument(window: BrowserWindow, document: DocumentInfo, edited: boolean): void {
+    // Shown in the taskbar. The window's own title bar is drawn by the renderer.
+    window.setTitle(`${edited ? '* ' : ''}${document.displayName} - Asta`)
+  }
+
+  setFloating(window: BrowserWindow, floating: boolean): void {
+    window.setAlwaysOnTop(floating)
+  }
+
+  createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder {
+    return new WindowsMenuBuilder(deps)
+  }
+}

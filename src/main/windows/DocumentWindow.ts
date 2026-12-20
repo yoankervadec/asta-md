@@ -1,0 +1,314 @@
+import { BrowserWindow, app, dialog, nativeTheme, shell } from 'electron'
+import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { is } from '@electron-toolkit/utils'
+import { Emitter, type Disposable } from '@shared/events/Emitter'
+import type {
+  DocumentInfo,
+  DocumentSnapshot,
+  InitialWindowState,
+  SaveResult,
+  WindowState
+} from '@shared/ipc/contract'
+import type { Settings } from '@shared/settings/schema'
+import type { TextFileService } from '../documents/TextFileService'
+import { RendererConnection } from '../ipc/RendererConnection'
+import type { Platform } from '../platform/Platform'
+import type { SettingsService } from '../settings/SettingsService'
+
+export const MARKDOWN_FILTERS: Electron.FileFilter[] = [
+  { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
+  { name: 'Text', extensions: ['txt'] },
+  { name: 'All Files', extensions: ['*'] }
+]
+
+export interface DocumentWindowDeps {
+  readonly platform: Platform
+  readonly files: TextFileService
+  readonly settings: SettingsService
+}
+
+export interface DocumentWindowOptions {
+  readonly filePath: string | null
+  readonly content: string
+  /** Name used while the document has never been saved: "Untitled", "Untitled 2"... */
+  readonly untitledName: string
+  readonly position?: { x: number; y: number }
+}
+
+/**
+ * One window editing one document. Owns the BrowserWindow, knows the file path and
+ * whether there are unsaved changes, and handles saving and the close prompt.
+ * The text itself lives in the renderer; this class asks for it when needed.
+ */
+export class DocumentWindow {
+  readonly browserWindow: BrowserWindow
+  readonly renderer: RendererConnection
+
+  private readonly didChangePath = new Emitter<{ oldPath: string | null; newPath: string }>()
+  /** Fired when the user asks to open a file dropped on the window. */
+  private readonly didRequestOpen = new Emitter<string>()
+  private readonly didClose = new Emitter<void>()
+  /** Fired when the user picks Cancel in the "save changes?" prompt. */
+  private readonly didCancelClose = new Emitter<void>()
+  /** Fired when the user answered the prompt and the window is about to close. */
+  private readonly didConfirmClose = new Emitter<void>()
+  readonly onDidChangePath = this.didChangePath.event
+  readonly onDidRequestOpen = this.didRequestOpen.event
+  readonly onDidClose = this.didClose.event
+  readonly onDidCancelClose = this.didCancelClose.event
+  readonly onDidConfirmClose = this.didConfirmClose.event
+  private readonly didChangeWindowState = new Emitter<WindowState>()
+  readonly onDidChangeWindowState = this.didChangeWindowState.event
+
+  private filePath: string | null
+  private readonly untitledName: string
+  /** Text handed to the renderer once at startup, then released. */
+  private initialContent: string
+  private dirty = false
+  private alwaysOnTop = false
+  private closeConfirmed = false
+  private closePromptOpen = false
+  private readonly subscriptions: Disposable[] = []
+
+  constructor(
+    options: DocumentWindowOptions,
+    private readonly deps: DocumentWindowDeps
+  ) {
+    this.filePath = options.filePath
+    this.initialContent = options.content
+    this.untitledName = options.untitledName
+
+    this.browserWindow = new BrowserWindow({
+      width: 760,
+      height: 640,
+      minWidth: 320,
+      minHeight: 200,
+      ...options.position,
+      show: false,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
+      ...deps.platform.windowChrome(),
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.js'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        spellcheck: true
+      }
+    })
+    this.renderer = new RendererConnection(this.browserWindow.webContents)
+
+    this.applySettings(deps.settings.settings)
+    this.subscriptions.push(
+      deps.settings.onDidChange((settings) => {
+        this.applySettings(settings)
+        this.renderer.emit('settings:changed', settings)
+      })
+    )
+    this.updateRepresentation()
+    this.wireWindowEvents()
+    this.load()
+  }
+
+  // ---------------------------------------------------------------------------
+  // Queries
+
+  get path(): string | null {
+    return this.filePath
+  }
+
+  get displayName(): string {
+    return this.filePath ? basename(this.filePath) : this.untitledName
+  }
+
+  get isDirty(): boolean {
+    return this.dirty
+  }
+
+  /** True for a never-saved window with nothing typed: it can be reused. */
+  get isPristine(): boolean {
+    return this.filePath === null && !this.dirty
+  }
+
+  get info(): DocumentInfo {
+    return { filePath: this.filePath, displayName: this.displayName }
+  }
+
+  get windowState(): WindowState {
+    return { alwaysOnTop: this.alwaysOnTop }
+  }
+
+  getInitialState(): InitialWindowState {
+    const state: InitialWindowState = {
+      os: this.deps.platform.os,
+      document: { ...this.info, content: this.initialContent },
+      window: this.windowState,
+      settings: this.deps.settings.settings
+    }
+    // Keep the content for a renderer reload during development only.
+    if (!is.dev) this.initialContent = ''
+    return state
+  }
+
+  // ---------------------------------------------------------------------------
+  // Commands
+
+  focus(): void {
+    if (this.browserWindow.isMinimized()) this.browserWindow.restore()
+    this.browserWindow.focus()
+  }
+
+  close(): void {
+    this.browserWindow.close()
+  }
+
+  setDirty(dirty: boolean): void {
+    if (this.dirty === dirty) return
+    this.dirty = dirty
+    this.updateRepresentation()
+  }
+
+  toggleAlwaysOnTop(): void {
+    this.setAlwaysOnTop(!this.alwaysOnTop)
+  }
+
+  setAlwaysOnTop(on: boolean): void {
+    this.alwaysOnTop = on
+    this.applySettings(this.deps.settings.settings)
+    this.renderer.emit('window:stateChanged', this.windowState)
+    this.didChangeWindowState.fire(this.windowState)
+  }
+
+  /**
+   * Writes the snapshot to disk, asking for a location first when the document is
+   * new or when `saveAs` is set. Tells the renderer which revision was saved.
+   */
+  async save(snapshot: DocumentSnapshot, saveAs: boolean): Promise<SaveResult> {
+    let target = this.filePath
+    if (saveAs || target === null) {
+      const choice = await dialog.showSaveDialog(this.browserWindow, {
+        defaultPath: target ?? join(app.getPath('documents'), `${this.displayName}.md`),
+        filters: MARKDOWN_FILTERS
+      })
+      if (choice.canceled || !choice.filePath) return { status: 'cancelled' }
+      target = choice.filePath
+    }
+
+    try {
+      await this.deps.files.writeAtomic(target, snapshot.content)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      await dialog.showMessageBox(this.browserWindow, {
+        type: 'error',
+        message: `The document "${this.displayName}" could not be saved.`,
+        detail: message
+      })
+      return { status: 'failed', message }
+    }
+
+    this.setPath(target)
+    app.addRecentDocument(target)
+    this.renderer.emit('document:saved', { ...this.info, revision: snapshot.revision })
+    return { status: 'saved', filePath: target }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Internals
+
+  private load(): void {
+    const url = process.env['ELECTRON_RENDERER_URL']
+    if (is.dev && url) void this.browserWindow.loadURL(url)
+    else void this.browserWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+
+  private setPath(newPath: string): void {
+    const oldPath = this.filePath
+    if (oldPath === newPath) return
+    this.filePath = newPath
+    this.updateRepresentation()
+    this.didChangePath.fire({ oldPath, newPath })
+  }
+
+  private applySettings(settings: Settings): void {
+    const pinned = this.alwaysOnTop
+    this.deps.platform.setFloating(
+      this.browserWindow,
+      pinned,
+      settings['window.pinnedOverFullScreen']
+    )
+    this.browserWindow.setOpacity(
+      pinned ? settings['window.pinnedOpacity'] : settings['window.opacity']
+    )
+  }
+
+  private updateRepresentation(): void {
+    this.deps.platform.representDocument(this.browserWindow, this.info, this.dirty)
+  }
+
+  private wireWindowEvents(): void {
+    const win = this.browserWindow
+    const contents = win.webContents
+
+    win.once('ready-to-show', () => win.show())
+
+    win.on('close', (event) => {
+      if (this.closeConfirmed || !this.dirty) return
+      event.preventDefault()
+      void this.confirmClose()
+    })
+
+    win.on('closed', () => {
+      this.renderer.dispose()
+      for (const dispose of this.subscriptions) dispose()
+      this.didClose.fire()
+    })
+
+    // Links open in the browser, never inside the app.
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/i.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+
+    // The page must never navigate away. A file dropped on the window shows up
+    // as a navigation to file://...: open it instead.
+    contents.on('will-navigate', (event, url) => {
+      event.preventDefault()
+      if (url.startsWith('file:')) this.didRequestOpen.fire(fileURLToPath(url))
+    })
+  }
+
+  /** The macOS-style "Do you want to save the changes...?" sheet. */
+  private async confirmClose(): Promise<void> {
+    if (this.closePromptOpen) return
+    this.closePromptOpen = true
+    try {
+      const SAVE = 0
+      const DONT_SAVE = 1
+      const { response } = await dialog.showMessageBox(this.browserWindow, {
+        type: 'warning',
+        message: `Do you want to save the changes you made to "${this.displayName}"?`,
+        detail: "Your changes will be lost if you don't save them.",
+        buttons: ['Save', "Don't Save", 'Cancel'],
+        defaultId: SAVE,
+        cancelId: 2
+      })
+
+      if (response === SAVE) {
+        const snapshot = await this.renderer.request('document:getSnapshot')
+        const result = await this.save(snapshot, false)
+        if (result.status !== 'saved') return this.didCancelClose.fire()
+      } else if (response !== DONT_SAVE) {
+        return this.didCancelClose.fire()
+      }
+
+      this.closeConfirmed = true
+      this.didConfirmClose.fire()
+      this.browserWindow.close()
+    } catch (error) {
+      console.error('[window] close failed', error)
+      this.didCancelClose.fire()
+    } finally {
+      this.closePromptOpen = false
+    }
+  }
+}

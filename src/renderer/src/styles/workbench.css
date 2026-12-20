@@ -1,0 +1,176 @@
+/*
+ * Base look: a bare, TextEdit-like page that follows the system light/dark mode.
+ * Values that users may want to change are CSS variables; those driven by
+ * settings are set by AppearanceController.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --muted: rgb(0 0 0 / 45%);
+  --hover: rgb(0 0 0 / 6%);
+  --selection: rgb(0 122 255 / 22%);
+  --caret: #007aff;
+
+  --title-bar-height: 36px;
+  /* Room left for the OS window buttons; set per OS below. */
+  --title-bar-inset-start: 0px;
+  --title-bar-inset-end: 0px;
+
+  --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Overwritten from settings at startup. */
+  --editor-font-family: ui-monospace, monospace;
+  --editor-font-size: 14px;
+  --editor-line-height: 1.6;
+  --editor-padding: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1e1e1e;
+    --foreground: #e6e6e6;
+    --muted: rgb(255 255 255 / 45%);
+    --hover: rgb(255 255 255 / 8%);
+    --selection: rgb(10 132 255 / 35%);
+    --caret: #0a84ff;
+  }
+}
+
+[data-os='mac'] {
+  /* Traffic lights. */
+  --title-bar-inset-start: 78px;
+}
+
+[data-os='windows'],
+[data-os='linux'] {
+  /* Native window controls overlay. */
+  --title-bar-inset-end: 140px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--ui-font);
+}
+
+.workbench {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- Title bar */
+
+.title-bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: var(--title-bar-height);
+  padding: 0 calc(var(--title-bar-inset-end) + 8px) 0 calc(var(--title-bar-inset-start) + 8px);
+  -webkit-app-region: drag;
+  user-select: none;
+  font-size: 13px;
+}
+
+.title-bar__title {
+  /* Centred on the window, not on the space left by the insets. */
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.title-bar__edited {
+  opacity: 0.8;
+}
+
+.title-bar__actions {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.title-bar__button {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.title-bar:hover .title-bar__button,
+.title-bar__button:focus-visible,
+.pin-button[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.title-bar__button:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.pin-button[aria-pressed='true'] {
+  color: var(--caret);
+}
+
+/* ------------------------------------------------------------------- Editor */
+
+.editor-host {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-host .cm-editor {
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.editor-host .cm-editor.cm-focused {
+  outline: none;
+}
+
+.editor-host .cm-scroller {
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+}
+
+.editor-host .cm-content {
+  padding: 0 var(--editor-padding) var(--editor-padding);
+  caret-color: var(--caret);
+}
+
+.editor-host .cm-cursor {
+  border-left-color: var(--caret);
+}
+
+.editor-host .cm-selectionBackground,
+.editor-host .cm-focused .cm-selectionBackground {
+  background: var(--selection) !important;
+}

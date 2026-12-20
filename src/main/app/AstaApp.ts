@@ -1,0 +1,148 @@
+import { BrowserWindow, Menu, app } from 'electron'
+import { join } from 'node:path'
+import { electronApp, optimizer } from '@electron-toolkit/utils'
+import { Commands } from '@shared/commands/commands'
+import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
+import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
+import { CommandService, type CommandContribution } from '../commands/CommandService'
+import { FileCommands } from '../commands/FileCommands'
+import { SettingsCommands } from '../commands/SettingsCommands'
+import { WindowCommands } from '../commands/WindowCommands'
+import { TextFileService } from '../documents/TextFileService'
+import { IpcRouter } from '../ipc/IpcRouter'
+import { createPlatform } from '../platform/createPlatform'
+import { SettingsService } from '../settings/SettingsService'
+import type { DocumentWindow } from '../windows/DocumentWindow'
+import { WindowManager } from '../windows/WindowManager'
+import { filesFromArgv } from './CommandLine'
+
+const APP_ID = 'md.asta.app'
+
+/**
+ * The main process's composition root: creates every service, wires them together
+ * and reacts to application lifecycle events. This is the only place that knows
+ * about all the pieces; everything else receives what it needs in its constructor.
+ */
+export class AstaApp {
+  private readonly platform = createPlatform()
+  private readonly files = new TextFileService()
+  private readonly commands = new CommandService()
+  private settings!: SettingsService
+  private windows!: WindowManager
+
+  private ready = false
+  /** Files asked for (Finder, Dock, command line) before the app was ready. */
+  private readonly pendingPaths: string[] = []
+  /** Set while a quit is in progress, so closing the last dirty window resumes it. */
+  private quitting = false
+
+  start(): void {
+    if (!app.requestSingleInstanceLock()) {
+      // Another instance is running; it receives our arguments via 'second-instance'.
+      app.quit()
+      return
+    }
+
+    // Must be registered before 'ready': macOS sends it at launch for a double-clicked file.
+    app.on('open-file', (event, path) => {
+      event.preventDefault()
+      this.open(path)
+    })
+    app.on('second-instance', (_event, argv, workingDirectory) => {
+      for (const path of filesFromArgv(argv, workingDirectory)) this.open(path)
+    })
+    app.on('before-quit', () => {
+      this.quitting = true
+    })
+    app.on('window-all-closed', () => {
+      if (this.platform.quitsWhenAllWindowsClosed) app.quit()
+    })
+    app.on('activate', () => {
+      // Dock icon clicked with no window open.
+      if (this.ready && this.windows.count === 0) this.windows.createUntitled()
+    })
+
+    void app.whenReady().then(() => this.onReady())
+  }
+
+  private async onReady(): Promise<void> {
+    electronApp.setAppUserModelId(APP_ID)
+    // F12 toggles DevTools in development; Cmd/Ctrl+R reload is disabled in production.
+    app.on('browser-window-created', (_event, window) => optimizer.watchWindowShortcuts(window))
+
+    this.settings = new SettingsService(join(app.getPath('userData'), 'settings.json'))
+    await this.settings.initialize()
+
+    this.windows = new WindowManager({
+      platform: this.platform,
+      files: this.files,
+      settings: this.settings
+    })
+    this.windows.onDidCreateWindow((window) => this.watchWindow(window))
+
+    this.registerIpc()
+    this.registerCommands([
+      new FileCommands(this.windows),
+      new WindowCommands(),
+      new SettingsCommands(this.windows, this.settings)
+    ])
+    this.installMenu()
+
+    this.ready = true
+    this.pendingPaths.push(...filesFromArgv(process.argv))
+    if (this.pendingPaths.length > 0) {
+      for (const path of this.pendingPaths.splice(0)) await this.windows.openFile(path)
+    }
+    if (this.windows.count === 0) this.windows.createUntitled()
+  }
+
+  private open(path: string): void {
+    if (this.ready) void this.windows.openFile(path)
+    else this.pendingPaths.push(path)
+  }
+
+  private registerIpc(): void {
+    const router = new IpcRouter(this.windows)
+    router.handle('window:getInitialState', (window) => window.getInitialState())
+    router.handle('document:save', (window, snapshot, options) =>
+      window.save(snapshot, options.saveAs)
+    )
+    router.handle('document:setDirty', (window, dirty) => window.setDirty(dirty))
+    router.handle('command:execute', (window, id) => this.commands.execute(id, { window }))
+  }
+
+  private registerCommands(contributions: readonly CommandContribution[]): void {
+    for (const contribution of contributions) contribution.register(this.commands)
+  }
+
+  private installMenu(): void {
+    const keybindings = new KeybindingResolver(DEFAULT_KEYBINDINGS, this.platform.os)
+    const builder = this.platform.createMenuBuilder({
+      commands: this.commands,
+      windows: this.windows,
+      keybindings
+    })
+    Menu.setApplicationMenu(builder.build())
+    app.on('browser-window-focus', () => this.syncMenuState())
+  }
+
+  /** Reflect the focused window's state in checkable menu items. */
+  private syncMenuState(): void {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(Commands.toggleAlwaysOnTop.id)
+    if (item) item.checked = this.windows.focused()?.windowState.alwaysOnTop ?? false
+  }
+
+  private watchWindow(window: DocumentWindow): void {
+    window.onDidChangeWindowState(() => {
+      if (BrowserWindow.getFocusedWindow() === window.browserWindow) this.syncMenuState()
+    })
+    // The user cancelled a "save changes?" prompt: abandon the quit.
+    window.onDidCancelClose(() => {
+      this.quitting = false
+    })
+    // A dirty window was dealt with during a quit: carry on with the others.
+    window.onDidConfirmClose(() => {
+      if (this.quitting) setImmediate(() => app.quit())
+    })
+  }
+}
