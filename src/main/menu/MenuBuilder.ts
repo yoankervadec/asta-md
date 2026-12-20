@@ -152,6 +152,10 @@ export abstract class MenuBuilder {
           ]
         },
         this.separator,
+        this.command('fontZoomIn'),
+        this.command('fontZoomOut'),
+        this.command('fontZoomReset'),
+        this.separator,
         this.command('toggleAlwaysOnTop', { type: 'checkbox' }),
         { role: 'togglefullscreen' },
         this.separator,

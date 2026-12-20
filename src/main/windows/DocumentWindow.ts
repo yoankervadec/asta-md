@@ -9,13 +9,14 @@ import type {
   SaveResult,
   WindowState
 } from '@shared/ipc/contract'
+import { uiScale } from '@shared/settings/fontSize'
 import type { Settings } from '@shared/settings/schema'
 import type { TextFileService } from '../documents/TextFileService'
 import type { ComponentFolder } from '../components/ComponentFolder'
 import type { EnvironmentService } from '../environments/EnvironmentService'
 import { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
-import type { Platform } from '../platform/Platform'
+import { TITLE_BAR_HEIGHT, type Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
 import type { UserStyleService } from '../styles/UserStyleService'
 import type { AppWindow } from './AppWindow'
@@ -318,6 +319,10 @@ export class DocumentWindow implements AppWindow {
   }
 
   private applySettings(settings: Settings): void {
+    this.deps.platform.setTitleBarHeight(
+      this.browserWindow,
+      Math.round(TITLE_BAR_HEIGHT * uiScale(settings['editor.fontSize']))
+    )
     const pinned = this.alwaysOnTop
     this.deps.platform.setFloating(
       this.browserWindow,

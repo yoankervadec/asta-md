@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { Emitter } from '@shared/events/Emitter'
 
@@ -17,6 +17,8 @@ export class WatchedTextFile {
   private text = ''
   private watcher: FSWatcher | undefined
   private reloadTimer: NodeJS.Timeout | undefined
+  /** Writes run one after the other, so the last one written is the last one asked. */
+  private writes: Promise<void> = Promise.resolve()
 
   constructor(
     readonly filePath: string,
@@ -35,6 +37,26 @@ export class WatchedTextFile {
     }
     this.text = await this.read()
     this.watch()
+  }
+
+  /**
+   * Replaces the file's text. Listeners hear about it at once, as for a change made
+   * elsewhere; the disk write follows (atomic: a temp file, then a rename). The
+   * watcher then reads back the same text and stays quiet.
+   */
+  write(text: string): Promise<void> {
+    if (text !== this.text) {
+      this.text = text
+      this.didChange.fire(text)
+    }
+    const temp = `${this.filePath}.${process.pid}.tmp`
+    this.writes = this.writes
+      .catch(() => undefined)
+      .then(async () => {
+        await writeFile(temp, text)
+        await rename(temp, this.filePath)
+      })
+    return this.writes
   }
 
   dispose(): void {

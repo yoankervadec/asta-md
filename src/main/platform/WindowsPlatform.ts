@@ -37,6 +37,10 @@ export class WindowsPlatform implements Platform {
     window.setAlwaysOnTop(floating)
   }
 
+  setTitleBarHeight(window: BrowserWindow, height: number): void {
+    window.setTitleBarOverlay({ height })
+  }
+
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder {
     return new WindowsMenuBuilder(deps)
   }

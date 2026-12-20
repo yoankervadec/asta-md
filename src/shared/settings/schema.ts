@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FONT_SIZE } from './fontSize'
 
 /**
  * Every user setting, with its type, default and description.
@@ -34,7 +35,16 @@ export const settingsSchema = z.object({
     .string()
     .default('ui-monospace, "SF Mono", Menlo, Consolas, monospace')
     .describe('Font family of the editor (any CSS font-family value).'),
-  'editor.fontSize': z.number().min(6).max(72).default(14).describe('Editor font size in pixels.'),
+  'editor.fontSize': z
+    .number()
+    .min(FONT_SIZE.min)
+    .max(FONT_SIZE.max)
+    .default(FONT_SIZE.default)
+    .describe(
+      'Editor font size in pixels. The title and status bars scale with it. Cmd+= and Cmd+- change it: ' +
+        'here when one window is open, for that window only when several are. ' +
+        "An environment's font size wins over this one."
+    ),
   'editor.lineHeight': z
     .number()
     .min(1)

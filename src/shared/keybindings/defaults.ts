@@ -89,6 +89,9 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'ctrl+shift+i', mac: 'alt+cmd+i', command: Commands.toggleDevTools.id },
   { key: 'ctrl+shift+v', mac: 'cmd+shift+v', command: Commands.showPreview.id },
   { key: 'ctrl+k v', mac: 'cmd+k v', command: Commands.showPreviewToSide.id },
+  { key: 'ctrl+=', mac: 'cmd+=', command: Commands.fontZoomIn.id },
+  { key: 'ctrl+-', mac: 'cmd+-', command: Commands.fontZoomOut.id },
+  { key: 'ctrl+0', mac: 'cmd+0', command: Commands.fontZoomReset.id },
 
   // Window. Ctrl+Cmd is where macOS puts window actions (Ctrl+Cmd+F: full screen).
   { key: 'ctrl+alt+t', mac: 'ctrl+cmd+t', command: Commands.toggleAlwaysOnTop.id },

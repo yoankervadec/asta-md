@@ -1,8 +1,8 @@
 import { Emitter } from '@shared/events/Emitter'
-import { DEFAULT_SETTINGS, type Settings } from '@shared/settings/schema'
+import { DEFAULT_SETTINGS, type SettingKey, type Settings } from '@shared/settings/schema'
 import { SettingsResolver } from '@shared/settings/SettingsResolver'
 import { WatchedTextFile } from '../files/WatchedTextFile'
-import { parseSettingsText, reportSettingsProblems } from './parseSettingsText'
+import { parseSettingsText, reportSettingsProblems, setSettingsValue } from './parseSettingsText'
 
 const SETTINGS_TEMPLATE = `// Asta settings.
 // Add only the values you want to change; everything else keeps its default.
@@ -45,6 +45,20 @@ export class SettingsService {
   async initialize(): Promise<void> {
     await this.file.initialize()
     this.current = this.parse(this.file.content)
+  }
+
+  /**
+   * Writes one value into settings.json (undefined removes the key), keeping the
+   * rest of the file, comments included. Applies at once. Returns false, without
+   * touching the file, when it has a syntax error or is not a JSON object.
+   */
+  setValue<K extends SettingKey>(key: K, value: Settings[K] | undefined): boolean {
+    const text = setSettingsValue(this.file.content, key, value)
+    if (text === undefined) return false
+    this.file.write(text).catch((error: unknown) => {
+      console.warn(`[settings] could not write ${this.filePath}:`, error)
+    })
+    return true
   }
 
   dispose(): void {

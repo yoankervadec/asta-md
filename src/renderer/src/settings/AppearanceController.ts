@@ -1,3 +1,4 @@
+import { uiScale } from '@shared/settings/fontSize'
 import type { Settings } from '@shared/settings/schema'
 import type { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import type { SettingsStore } from './SettingsStore'
@@ -31,6 +32,8 @@ export class AppearanceController {
     const style = this.root.style
     style.setProperty('--editor-font-family', settings['editor.fontFamily'])
     style.setProperty('--editor-font-size', `${settings['editor.fontSize']}px`)
+    // The bars and the command bar scale with the text (see fontSize.ts).
+    style.setProperty('--ui-scale', String(uiScale(settings['editor.fontSize'])))
     style.setProperty('--editor-line-height', String(settings['editor.lineHeight']))
     style.setProperty('--editor-padding', `${settings['editor.padding']}px`)
     const maxWidth = settings['editor.maxWidth']

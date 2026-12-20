@@ -7,6 +7,7 @@ import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import { CommandService, type CommandContribution } from '../commands/CommandService'
 import { FileCommands } from '../commands/FileCommands'
+import { FontSizeCommands } from '../commands/FontSizeCommands'
 import { PreviewCommands } from '../commands/PreviewCommands'
 import { SettingsCommands } from '../commands/SettingsCommands'
 import { WindowCommands } from '../commands/WindowCommands'
@@ -83,7 +84,12 @@ export class AstaApp {
   private async onReady(): Promise<void> {
     electronApp.setAppUserModelId(APP_ID)
     // F12 toggles DevTools in development; Cmd/Ctrl+R reload is disabled in production.
-    app.on('browser-window-created', (_event, window) => optimizer.watchWindowShortcuts(window))
+    // zoom: true stops the helper from discarding Cmd+- and Cmd+Shift+= (its guard
+    // against Electron's page zoom): they are Asta's font size keys. Asta's menu has
+    // no zoom roles, so the page itself never zooms.
+    app.on('browser-window-created', (_event, window) =>
+      optimizer.watchWindowShortcuts(window, { zoom: true })
+    )
     DocumentResourceProtocol.handle()
 
     const userData = app.getPath('userData')
@@ -113,6 +119,7 @@ export class AstaApp {
       new WindowCommands(),
       new PreviewCommands(),
       new SettingsCommands(this.windows, this.settings, this.styles),
+      new FontSizeCommands(this.windows, this.settings),
       new EnvironmentCommands(this.windows, this.environments),
       new ComponentCommands(this.components)
     ])

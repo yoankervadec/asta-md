@@ -23,6 +23,12 @@ export interface Platform {
   /** Keep a window above others (or stop doing so). */
   setFloating(window: BrowserWindow, floating: boolean, overFullScreen: boolean): void
 
+  /**
+   * The renderer's title bar is `height` pixels tall (it scales with the font
+   * size): keep the native window buttons centred in it.
+   */
+  setTitleBarHeight(window: BrowserWindow, height: number): void
+
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder
 }
 

@@ -4,7 +4,7 @@ import { ENVIRONMENT_KEY } from '@shared/environments/environments'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
 import type { EnvironmentInfo, UserStyleSheets } from '@shared/ipc/contract'
 import { readFrontMatterValue } from '@shared/markdown/frontMatter'
-import type { Settings } from '@shared/settings/schema'
+import type { SettingKey, Settings } from '@shared/settings/schema'
 import type { ComponentFolder } from '../components/ComponentFolder'
 import type { SettingsService } from '../settings/SettingsService'
 import type { UserStyleService } from '../styles/UserStyleService'
@@ -22,8 +22,8 @@ export interface WindowEnvironmentDeps {
 
 /**
  * Which environment one window's document is in, and what that means for it:
- * the effective settings (global, then the environment's), stylesheets and
- * components.
+ * the effective settings (global, then the environment's, then this window's own),
+ * stylesheets and components.
  *
  * The name comes from the front matter (`env:`, reported by the renderer as the
  * user types) or else from the nearest `.asta.json`. The folder default is read
@@ -40,6 +40,10 @@ export class WindowEnvironment {
   private folderName: string | null = null
   private environment: Environment | undefined
   private environmentSubscription: Disposable | undefined
+  /** Global settings, then the environment's: everything but the window's own. */
+  private sharedSettings: Settings
+  /** Set by commands for this window only (font size), lost when it closes. */
+  private windowOverrides: Partial<Settings> = {}
   private effectiveSettings: Settings
   /** Lookups are async: only the latest one may apply its result. */
   private lookup = 0
@@ -51,6 +55,7 @@ export class WindowEnvironment {
     initialContent: string
   ) {
     this.documentName = readFrontMatterValue(initialContent, ENVIRONMENT_KEY) ?? null
+    this.sharedSettings = deps.settings.settings
     this.effectiveSettings = deps.settings.settings
     this.subscriptions = [
       deps.settings.onDidChange(() => this.recompute()),
@@ -75,6 +80,23 @@ export class WindowEnvironment {
 
   get settings(): Settings {
     return this.effectiveSettings
+  }
+
+  /** True if the environment's settings.json sets this key: it wins over the global one. */
+  environmentSets(key: SettingKey): boolean {
+    return this.environment !== undefined && key in this.environment.overrides
+  }
+
+  /**
+   * Sets a value for this window only, on top of the global and environment
+   * settings; undefined removes it. It lasts until the window closes or until the
+   * setting itself changes in a settings file.
+   */
+  setWindowOverride<K extends SettingKey>(key: K, value: Settings[K] | undefined): void {
+    if (this.windowOverrides[key] === value) return
+    if (value === undefined) delete this.windowOverrides[key]
+    else this.windowOverrides[key] = value
+    this.recompute()
   }
 
   /** editor.css files: global, then the environment's. */
@@ -150,7 +172,13 @@ export class WindowEnvironment {
   }
 
   private recompute(): void {
-    this.effectiveSettings = { ...this.deps.settings.settings, ...this.environment?.overrides }
+    const shared: Settings = { ...this.deps.settings.settings, ...this.environment?.overrides }
+    // A value just changed in a settings file is what the user wants now.
+    for (const key of Object.keys(this.windowOverrides) as SettingKey[]) {
+      if (shared[key] !== this.sharedSettings[key]) delete this.windowOverrides[key]
+    }
+    this.sharedSettings = shared
+    this.effectiveSettings = { ...shared, ...this.windowOverrides }
     this.didChange.fire()
   }
 }

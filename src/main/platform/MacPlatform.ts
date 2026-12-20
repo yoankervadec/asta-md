@@ -6,6 +6,11 @@ import { TITLE_BAR_HEIGHT, type Platform } from './Platform'
 
 const TRAFFIC_LIGHT_SIZE = 12
 
+/** The traffic lights' top-left corner, vertically centred in our title bar. */
+function trafficLightPosition(titleBarHeight: number): { x: number; y: number } {
+  return { x: 14, y: Math.round((titleBarHeight - TRAFFIC_LIGHT_SIZE) / 2) }
+}
+
 export class MacPlatform implements Platform {
   readonly os = 'mac' as const
   readonly quitsWhenAllWindowsClosed = false
@@ -14,8 +19,12 @@ export class MacPlatform implements Platform {
     return {
       // Hide the title bar but keep the traffic lights, vertically centred in ours.
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 14, y: (TITLE_BAR_HEIGHT - TRAFFIC_LIGHT_SIZE) / 2 }
+      trafficLightPosition: trafficLightPosition(TITLE_BAR_HEIGHT)
     }
+  }
+
+  setTitleBarHeight(window: BrowserWindow, height: number): void {
+    window.setWindowButtonPosition(trafficLightPosition(height))
   }
 
   representDocument(window: BrowserWindow, document: DocumentInfo, edited: boolean): void {

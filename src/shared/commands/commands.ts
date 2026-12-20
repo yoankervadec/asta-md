@@ -162,6 +162,21 @@ export const Commands = defineCommands({
     title: 'Word Wrap',
     category: 'View'
   },
+  fontZoomIn: {
+    id: 'editor.action.fontZoomIn',
+    title: 'Increase Font Size',
+    category: 'View'
+  },
+  fontZoomOut: {
+    id: 'editor.action.fontZoomOut',
+    title: 'Decrease Font Size',
+    category: 'View'
+  },
+  fontZoomReset: {
+    id: 'editor.action.fontZoomReset',
+    title: 'Reset Font Size',
+    category: 'View'
+  },
   toggleAlwaysOnTop: {
     id: 'asta.window.toggleAlwaysOnTop',
     title: 'Always on Top',
