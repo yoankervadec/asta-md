@@ -52,6 +52,12 @@ export const settingsSchema = z.object({
     .max(8)
     .default(2)
     .describe('Spaces inserted by Tab and used for indentation.'),
+  'editor.autoClosingBrackets': z
+    .enum(['always', 'never'])
+    .default('always')
+    .describe(
+      'Add the closing bracket when typing (, [, { or a backtick. Backspace between an empty pair deletes both.'
+    ),
   'editor.showFoldingControls': z
     .enum(['mouseover', 'always', 'never'])
     .default('mouseover')

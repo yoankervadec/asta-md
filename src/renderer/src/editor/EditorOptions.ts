@@ -3,6 +3,7 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { drawSelection, EditorView, scrollPastEnd } from '@codemirror/view'
 import type { Settings } from '@shared/settings/schema'
 import type { SettingsStore } from '../settings/SettingsStore'
+import { autoCloseBrackets } from './brackets'
 import type { EditorController } from './EditorController'
 import { currentLineHighlight } from './currentLine'
 import { folding } from './folding'
@@ -21,6 +22,7 @@ export class EditorOptions {
   private readonly lineHighlight = new Compartment()
   private readonly cursor = new Compartment()
   private readonly scrolling = new Compartment()
+  private readonly brackets = new Compartment()
 
   private editor: EditorController | undefined
   /** Set by "Toggle Word Wrap"; cleared when the setting itself changes. */
@@ -40,7 +42,8 @@ export class EditorOptions {
       this.foldingControls.of(this.foldingExtension()),
       this.lineHighlight.of(this.lineHighlightExtension()),
       this.cursor.of(this.cursorExtension()),
-      this.scrolling.of(this.scrollingExtension())
+      this.scrolling.of(this.scrollingExtension()),
+      this.brackets.of(this.bracketsExtension())
     ]
   }
 
@@ -74,7 +77,8 @@ export class EditorOptions {
       this.foldingControls.reconfigure(this.foldingExtension()),
       this.lineHighlight.reconfigure(this.lineHighlightExtension()),
       this.cursor.reconfigure(this.cursorExtension()),
-      this.scrolling.reconfigure(this.scrollingExtension())
+      this.scrolling.reconfigure(this.scrollingExtension()),
+      this.brackets.reconfigure(this.bracketsExtension())
     ])
   }
 
@@ -108,5 +112,11 @@ export class EditorOptions {
 
   private scrollingExtension(): Extension {
     return this.settings.current['editor.scrollBeyondLastLine'] ? scrollPastEnd() : []
+  }
+
+  private bracketsExtension(): Extension {
+    return this.settings.current['editor.autoClosingBrackets'] === 'always'
+      ? autoCloseBrackets()
+      : []
   }
 }
