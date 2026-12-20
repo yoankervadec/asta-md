@@ -131,7 +131,8 @@ export class AstaApp {
       styles: this.styles,
       environments: this.environments,
       components: this.components,
-      recentFiles: this.recentFiles
+      recentFiles: this.recentFiles,
+      state: this.state
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
 

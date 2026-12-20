@@ -1,10 +1,16 @@
 import { BrowserWindow, dialog, type WebContents } from 'electron'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { Emitter } from '@shared/events/Emitter'
 import type { WindowLookup } from '../ipc/IpcRouter'
+import type { AppStateStore } from '../state/AppStateStore'
 import type { AppWindow } from './AppWindow'
 import { DocumentWindow, MARKDOWN_FILTERS, type DocumentWindowDeps } from './DocumentWindow'
 import type { PreviewWindow } from './PreviewWindow'
+
+export interface WindowManagerDeps extends DocumentWindowDeps {
+  /** Remembers the Open dialog's last folder. */
+  readonly state: AppStateStore
+}
 
 /** A window of the app, and the document it shows. */
 export interface WindowTarget {
@@ -30,7 +36,7 @@ export class WindowManager implements WindowLookup {
   readonly onDidCreateWindow = this.didCreateWindow.event
   readonly onDidCloseWindow = this.didCloseWindow.event
 
-  constructor(private readonly deps: DocumentWindowDeps) {}
+  constructor(private readonly deps: WindowManagerDeps) {}
 
   get count(): number {
     return this.windows.size
@@ -74,13 +80,20 @@ export class WindowManager implements WindowLookup {
     return this.create({ filePath: null, content: '', untitledName })
   }
 
-  /** Shows the Open dialog, then opens every file picked. */
+  /**
+   * Shows the Open dialog, then opens every file picked. It starts in the folder
+   * of the document in front, else where the last file was picked.
+   */
   async showOpenDialog(): Promise<void> {
+    const current = this.focused()?.path
+    const defaultPath = current ? dirname(current) : this.deps.state.current.lastOpenFolder
     const result = await dialog.showOpenDialog({
       properties: ['openFile', 'multiSelections'],
-      filters: MARKDOWN_FILTERS
+      filters: MARKDOWN_FILTERS,
+      defaultPath: defaultPath ?? undefined
     })
-    if (result.canceled) return
+    if (result.canceled || result.filePaths.length === 0) return
+    this.deps.state.update({ lastOpenFolder: dirname(result.filePaths[0]) })
     for (const path of result.filePaths) await this.openFile(path)
   }
 
