@@ -1,4 +1,5 @@
 import '../styles/workbench.css'
+import '../styles/syntax-tokens.css'
 import '../styles/preview.css'
 
 import type { PreviewBridge } from '@shared/ipc/bridge'

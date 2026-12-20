@@ -43,7 +43,7 @@ export const editorTheme = EditorView.theme({
   '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
     { backgroundColor: 'var(--selection)' },
 
-  // Fold gutter: no background, no border; chevrons styled in editor-tokens.css.
+  // Fold gutter: no background, no border; chevrons styled in editor-folding.css.
   '.cm-gutters': {
     backgroundColor: 'transparent',
     border: 'none',

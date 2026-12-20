@@ -169,3 +169,17 @@ describe('heading ids', () => {
     expect(new MarkdownItRenderer().render('# Title')).toBe('<h1>Title</h1>\n')
   })
 })
+
+describe('MarkdownItRenderer code blocks', () => {
+  it('uses the highlighter for fenced code, keeping the language class', () => {
+    const renderer = new MarkdownItRenderer({
+      highlight: (code, language) => (language === 'js' ? `<b>${code.trim()}</b>` : undefined)
+    })
+    expect(renderer.render('```js title\nx\n```')).toBe(
+      '<pre><code class="language-js"><b>x</b></code></pre>\n'
+    )
+    expect(renderer.render('```py\na<b\n```')).toBe(
+      '<pre><code class="language-py">a&lt;b\n</code></pre>\n'
+    )
+  })
+})

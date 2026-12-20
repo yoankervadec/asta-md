@@ -1,5 +1,6 @@
 import './styles/workbench.css'
-import './styles/editor-tokens.css'
+import './styles/syntax-tokens.css'
+import './styles/editor-folding.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

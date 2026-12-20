@@ -1,6 +1,7 @@
 /*
- * Syntax colours and fold chevrons. Class names come from editor/highlighting.ts
- * and are part of the documented editor.css API: rename with care.
+ * Syntax colours, shared by the editor and the preview's code blocks. Class
+ * names come from shared/syntax/tokenClasses.ts and are part of the documented
+ * editor.css and preview.css API: rename with care.
  */
 
 @layer app {
@@ -112,28 +113,5 @@
   }
   .tok-invalid {
     text-decoration: underline wavy var(--syntax-tag);
-  }
-
-  /* Fold chevrons: visible on hover by default (setting editor.showFoldingControls). */
-  .cm-fold-marker {
-    display: inline-flex;
-    color: var(--muted);
-    transition: opacity 120ms ease;
-  }
-  .cm-fold-marker--folded svg {
-    transform: rotate(-90deg);
-  }
-  [data-folding-controls='mouseover'] .cm-fold-marker--open {
-    opacity: 0;
-  }
-  [data-folding-controls='mouseover'] .cm-gutters:hover .cm-fold-marker--open {
-    opacity: 1;
-  }
-  /* The current heading's chevron stays visible while you type in it. */
-  [data-folding-controls='mouseover'] .cm-focused .cm-currentLineGutter .cm-fold-marker--open {
-    opacity: 1;
-  }
-  .cm-fold-marker:hover {
-    color: var(--foreground);
   }
 }

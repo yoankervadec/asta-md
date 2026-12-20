@@ -59,10 +59,17 @@ export const PREVIEW_CSS_TEMPLATE = `/*
  *   --preview-code-background
  *   --background  --foreground  --muted  --accent (shared with the editor)
  *
+ * Code blocks are coloured as in the editor, with the same classes and variables
+ * (set them here too: the editor's editor.css does not reach the preview):
+ *   --syntax-comment  --syntax-tag  --syntax-attribute  --syntax-string
+ *   --syntax-keyword  --syntax-number  --syntax-heading  --syntax-mark ...
+ *   .tok-keyword  .tok-string  .tok-number  .tok-comment  .tok-function ...
+ *
  * Examples:
  *
  * :root { --preview-font-family: Georgia, serif; --preview-max-width: 40em; }
  * .preview-content h1 { border-bottom: 1px solid var(--preview-rule); }
+ * :root { --syntax-keyword: #b4005a; }
  * @media print { ... }
  *
  * Environments (each has its own preview.css too, applied after this one):

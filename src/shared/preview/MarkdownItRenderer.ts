@@ -16,6 +16,11 @@ export interface MarkdownItRendererOptions {
    * `[link](#a-heading)` can find it. A heading written with an id keeps it.
    */
   readonly headingIds?: boolean
+  /**
+   * Highlights a fenced code block: its HTML (no `<pre>`), or undefined to show
+   * it as plain text. `language` is the first word of the fence's info string.
+   */
+  readonly highlight?: (code: string, language: string) => string | undefined
 }
 
 /**
@@ -34,14 +39,18 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     // Bare URLs become links, as GitHub does.
     linkify: true,
     // Keep the text as typed: no smart quotes or dashes the editor does not show.
-    typographer: false
+    typographer: false,
+    // markdown-it escapes the code itself when this returns ''.
+    highlight: (code, language) => this.highlightCode?.(code, language) ?? ''
   })
   private readonly sourceMarkers: boolean
   private readonly headingIds: boolean
+  private readonly highlightCode: MarkdownItRendererOptions['highlight']
 
   constructor(options: MarkdownItRendererOptions = {}) {
     this.sourceMarkers = options.sourceMarkers ?? false
     this.headingIds = options.headingIds ?? false
+    this.highlightCode = options.highlight
     // markdown-it drops links to file: URLs by default; images on disk are part of
     // a note, and the page resolves them (DocumentResources). Script URLs stay out.
     const validateLink = this.markdownIt.validateLink.bind(this.markdownIt)

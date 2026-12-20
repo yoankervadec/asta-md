@@ -10,6 +10,9 @@ import { slugify } from '@shared/markdown/headingSlug'
 import { DocumentResources } from '@shared/preview/DocumentResources'
 import { MarkdownItRenderer } from '@shared/preview/MarkdownItRenderer'
 import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
+import { CodeHighlighter } from '@shared/syntax/CodeHighlighter'
+import { tokenClasses } from '@shared/syntax/tokenClasses'
+import { languages } from '@codemirror/language-data'
 import { UserStyleController } from '../settings/UserStyleController'
 import { PreviewView } from './PreviewView'
 
@@ -26,13 +29,16 @@ import { PreviewView } from './PreviewView'
 export class PreviewPage {
   private readonly view: PreviewView
   private readonly userStyles: UserStyleController
+  /** Code blocks coloured as in the editor, with the editor's parsers. */
+  private readonly code = new CodeHighlighter(languages, tokenClasses)
   /**
-   * Marks each block with its lines in the document, for the scroll sync, and
-   * gives headings ids, for links to them.
+   * Marks each block with its lines in the document, for the scroll sync, gives
+   * headings ids, for links to them, and highlights code blocks.
    */
   private readonly markdown: MarkdownRenderer = new MarkdownItRenderer({
     sourceMarkers: true,
-    headingIds: true
+    headingIds: true,
+    highlight: (code, language) => this.code.highlight(code, language)
   })
   private text: string
   private components: ComponentSet
@@ -78,6 +84,8 @@ export class PreviewPage {
       // An anchor written as the heading reads ("#Getting Started") finds it too.
       if (!this.view.revealId(target.fragment)) this.view.revealId(slugify(target.fragment))
     })
+    // A code block's parser loaded after its first render: show it coloured.
+    this.code.onDidLoad(() => this.render())
     bridge.on('preview:components', (sources) => {
       this.components = ComponentSet.fromSources(sources)
       this.render()
