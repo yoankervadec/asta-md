@@ -109,7 +109,13 @@ export class Workbench {
       new FormatCommands(this.formatter),
       new ViewCommands(this.commandBar, this.layout),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),
-      new ComponentCommands(bridge, this.components, this.componentAssist, this.commandBar)
+      new ComponentCommands(
+        bridge,
+        this.components,
+        this.componentAssist,
+        this.environment,
+        this.commandBar
+      )
     ])
 
     // Requests from the main process.

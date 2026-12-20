@@ -326,6 +326,11 @@ objects, in the initial state and with `components:changed`. The renderer's
 - **"Go to Component..."** opens the file of the component under the cursor, or of
   one picked from a list. Main opens it (`components:open`), the environment's
   first. **"Show Components Folder"** reveals the global folder.
+- **"New Component..."** asks for a name (typing `header` offers `Header`; picking an
+  existing component opens it), where it goes (global or the document's environment,
+  when it has one), and a language. Main writes the file from
+  `main/components/templates.ts`, whose guide sits in YAML comments so none of it
+  reaches the output, and opens it. It never overwrites an existing file.
 
 The logic that decides things is pure and tested in `shared/components/ComponentDocument.ts`;
 `ComponentAssist` only adapts it to CodeMirror. Completion is turned on in

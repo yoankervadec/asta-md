@@ -12,6 +12,7 @@ import { WindowCommands } from '../commands/WindowCommands'
 import { ComponentCommands } from '../commands/ComponentCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { ComponentFolder } from '../components/ComponentFolder'
+import { createComponentFile } from '../components/createComponentFile'
 import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
@@ -139,6 +140,14 @@ export class AstaApp {
       if (!path) return false
       await this.windows.openFile(path)
       return true
+    })
+    router.handle('components:create', async (window, { name, language, scope }) => {
+      const directory =
+        scope === 'global'
+          ? this.components.directory
+          : window.environment.environmentComponentsPath
+      if (!directory) throw new Error('This document has no environment to add a component to')
+      await this.windows.openFile(await createComponentFile(directory, name, language))
     })
     router.handle('environment:list', () => this.environments.list())
     router.handle('environment:create', async (_window, name) => {

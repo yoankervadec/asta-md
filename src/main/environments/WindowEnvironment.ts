@@ -85,6 +85,11 @@ export class WindowEnvironment {
     return layerComponentSources(this.deps.components.current, this.environment?.components ?? [])
   }
 
+  /** The environment's components folder; undefined without an existing environment. */
+  get environmentComponentsPath(): string | undefined {
+    return this.environment?.componentsPath
+  }
+
   /** The file of a component this document can use: its environment's first. */
   componentPath(name: string): string | undefined {
     return this.environment?.componentPath(name) ?? this.deps.components.pathOf(name)

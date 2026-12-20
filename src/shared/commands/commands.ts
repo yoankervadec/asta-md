@@ -196,6 +196,11 @@ export const Commands = defineCommands({
   },
 
   // Components
+  newComponent: {
+    id: 'asta.components.new',
+    title: 'New Component...',
+    category: 'Component'
+  },
   goToComponent: {
     id: 'asta.components.goTo',
     title: 'Go to Component...',

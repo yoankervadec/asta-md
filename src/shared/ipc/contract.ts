@@ -1,5 +1,5 @@
 import type { CommandId } from '../commands/commands'
-import type { ComponentSource } from '../components/ComponentDefinition'
+import type { ComponentLanguage, ComponentSource } from '../components/ComponentDefinition'
 import type { OperatingSystem } from '../keybindings/KeySequence'
 import type { Settings } from '../settings/schema'
 
@@ -74,6 +74,14 @@ export interface InitialWindowState {
   readonly components: readonly ComponentSource[]
 }
 
+/** What "New Component..." asks main to create. */
+export interface NewComponentRequest {
+  readonly name: string
+  readonly language: ComponentLanguage
+  /** The global components folder, or the document's environment's. */
+  readonly scope: 'global' | 'environment'
+}
+
 export interface SaveOptions {
   /** Always ask for a location, even if the document already has one. */
   readonly saveAs: boolean
@@ -112,6 +120,11 @@ export interface MainApi {
    * else the global one) in a window. False when there is no such component.
    */
   'components:open': (name: string) => boolean
+  /**
+   * Creates a component's file from a template and opens it. If the folder
+   * already defines that component, opens its file instead.
+   */
+  'components:create': (request: NewComponentRequest) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
