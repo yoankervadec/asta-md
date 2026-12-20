@@ -90,6 +90,9 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'ctrl+shift+v', mac: 'cmd+shift+v', command: Commands.showPreview.id },
   { key: 'ctrl+k v', mac: 'cmd+k v', command: Commands.showPreviewToSide.id },
 
+  // Window. Ctrl+Cmd is where macOS puts window actions (Ctrl+Cmd+F: full screen).
+  { key: 'ctrl+alt+t', mac: 'ctrl+cmd+t', command: Commands.toggleAlwaysOnTop.id },
+
   // Preferences
   { key: 'ctrl+,', mac: 'cmd+,', command: Commands.openSettingsJson.id }
 ]
