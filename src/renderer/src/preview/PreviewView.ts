@@ -154,6 +154,22 @@ export class PreviewView {
     this.update(template.content)
   }
 
+  /**
+   * A copy of the rendered document, for an export: without the line markers,
+   * which only the scroll sync uses.
+   */
+  exportContent(): HTMLElement {
+    const copy = this.content.cloneNode(true) as HTMLElement
+    const walker = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT)
+    const markers: Node[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = (node as Comment).data
+      if (readOpeningMarker(text) || isClosingMarker(text)) markers.push(node)
+    }
+    for (const marker of markers) marker.parentNode?.removeChild(marker)
+    return copy
+  }
+
   /** Makes the content's children like `next`'s, keeping the ones that are the same. */
   private update(next: DocumentFragment): void {
     const before = [...this.content.childNodes]

@@ -110,7 +110,8 @@ export class PreviewWindow implements AppWindow {
       styles: environment.previewStyles,
       components: environment.components,
       environment: environment.name,
-      pinned: this.pin.pinned
+      pinned: this.pin.pinned,
+      export: null
     }
   }
 

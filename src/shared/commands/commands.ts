@@ -39,6 +39,8 @@ export const Commands = defineCommands({
   },
   save: { id: 'workbench.action.files.save', title: 'Save', category: 'File' },
   saveAs: { id: 'workbench.action.files.saveAs', title: 'Save As...', category: 'File' },
+  exportHtml: { id: 'asta.file.exportHtml', title: 'Export as HTML...', category: 'File' },
+  exportPdf: { id: 'asta.file.exportPdf', title: 'Export as PDF...', category: 'File' },
   closeWindow: { id: 'workbench.action.closeWindow', title: 'Close Window', category: 'File' },
 
   // Edit

@@ -257,6 +257,18 @@ export interface RendererEvents {
 // ---------------------------------------------------------------------------
 // The preview window
 
+/**
+ * How a page rendered for export (Export as HTML, Export as PDF) is written: a
+ * standalone HTML file, its local images embedded.
+ */
+export interface PageExportOptions {
+  /**
+   * 'auto': light and dark colours, as the reader's system prefers (HTML);
+   * 'light': light only, for paper (PDF).
+   */
+  readonly colorScheme: 'auto' | 'light'
+}
+
 export interface PreviewInitialState {
   readonly os: OperatingSystem
   readonly document: DocumentInfo
@@ -273,6 +285,11 @@ export interface PreviewInitialState {
   readonly environment: string | null
   /** The preview window is kept on top (it is pinned apart from its document). */
   readonly pinned: boolean
+  /**
+   * Set for a hidden page that renders the document once, for export: it sends
+   * the result back (`preview:exported`) once its code blocks are highlighted.
+   */
+  readonly export: PageExportOptions | null
 }
 
 /** Preview -> main, with a response. */
@@ -295,6 +312,14 @@ export interface PreviewApi {
   'preview:revealInEditor': (target: SourceTarget) => void
   /** A link was clicked in the preview, other than to the page's own headings. */
   'preview:openLink': (href: string) => void
+  /**
+   * An image the document shows from disk (an `asta-resource:` URL), as a data:
+   * URL to embed in an export; null if it is not an image or cannot be read.
+   * Export pages only.
+   */
+  'preview:readImage': (url: string) => string | null
+  /** The export page's result: a standalone HTML page. Export pages only. */
+  'preview:exported': (html: string) => void
 }
 
 /** Main -> preview, fire and forget. */

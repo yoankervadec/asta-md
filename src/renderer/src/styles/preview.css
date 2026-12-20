@@ -195,4 +195,46 @@
   .preview-content img {
     max-width: 100%;
   }
+
+  /* ------------------------------------------------------------- Export */
+
+  /*
+   * An exported page (Export as HTML, Export as PDF): the document flows down
+   * the page, rather than scrolling inside a window-sized frame.
+   */
+  .preview-export,
+  .preview-export body,
+  .preview-export #root,
+  .preview-export .preview-window {
+    height: auto;
+    overflow: visible;
+  }
+
+  .preview-export .preview-window {
+    display: block;
+  }
+
+  .preview-export .preview-window__scroller {
+    overflow: visible;
+  }
+
+  /* On paper: white, and the page's margins are the PDF's (no padding, full width). */
+  @media print {
+    :root {
+      --background: #fff;
+    }
+
+    .preview-content {
+      max-width: none;
+      padding: 0;
+    }
+
+    .preview-content :is(pre, blockquote, table, img) {
+      break-inside: avoid;
+    }
+
+    .preview-content :is(h1, h2, h3, h4, h5, h6) {
+      break-after: avoid;
+    }
+  }
 }

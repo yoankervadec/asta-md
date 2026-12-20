@@ -21,6 +21,7 @@ describe('CodeHighlighter', () => {
     const highlighter = new CodeHighlighter(languages, tokenClasses)
     const didLoad = new Promise<void>((resolve) => highlighter.onDidLoad(resolve))
     expect(highlighter.highlight('def f(): pass', 'python')).toBeUndefined()
+    await highlighter.whenLoaded()
     await didLoad
     expect(highlighter.highlight('def f(): pass', 'python')).toContain(
       '<span class="tok-keyword">def</span>'

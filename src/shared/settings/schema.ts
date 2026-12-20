@@ -172,6 +172,13 @@ export const settingsSchema = z.object({
       'Double-click in the preview to switch to the editor, with the cursor on what was ' +
         'clicked.'
     ),
+  'markdown.export.pdf.pageSize': z
+    .enum(['Letter', 'Legal', 'Tabloid', 'A3', 'A4', 'A5'])
+    .default('Letter')
+    .describe(
+      'Page size of Export as PDF: Letter (8.5 x 11 in), Legal (8.5 x 14 in), Tabloid ' +
+        '(11 x 17 in), or A3, A4, A5.'
+    ),
 
   'workbench.statusBar.visible': z
     .boolean()

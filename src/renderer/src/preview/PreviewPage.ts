@@ -4,7 +4,7 @@ import { Commands } from '@shared/commands/commands'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { PreviewBridge } from '@shared/ipc/bridge'
-import type { PreviewInitialState } from '@shared/ipc/contract'
+import type { PageExportOptions, PreviewInitialState } from '@shared/ipc/contract'
 import { parseLinkTarget } from '@shared/links/LinkTarget'
 import { slugify } from '@shared/markdown/headingSlug'
 import { DocumentResources } from '@shared/preview/DocumentResources'
@@ -14,6 +14,7 @@ import { CodeHighlighter } from '@shared/syntax/CodeHighlighter'
 import { tokenClasses } from '@shared/syntax/tokenClasses'
 import { languages } from '@codemirror/language-data'
 import { UserStyleController } from '../settings/UserStyleController'
+import { PageExport } from './PageExport'
 import { PreviewView } from './PreviewView'
 
 /**
@@ -25,6 +26,9 @@ import { PreviewView } from './PreviewView'
  *
  * Rendering happens here, in the preview's own process, so typing in the
  * editor never waits for it.
+ *
+ * The same page, hidden, renders documents for export: then it renders once,
+ * and sends back the page as a standalone file (PageExport).
  */
 export class PreviewPage {
   private readonly view: PreviewView
@@ -99,6 +103,24 @@ export class PreviewPage {
     })
     bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
     bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
+
+    if (initial.export) void this.export(bridge, initial, initial.export)
+  }
+
+  /** An export page's one job: the document as a standalone page, back to main. */
+  private async export(
+    bridge: PreviewBridge,
+    initial: PreviewInitialState,
+    options: PageExportOptions
+  ): Promise<void> {
+    // Code in a language not loaded yet rendered plain: wait for its parser.
+    await this.code.whenLoaded()
+    this.render()
+    const title = initial.document.displayName.replace(/\.[^.]+$/, '')
+    const html = await new PageExport(this.view, (url) =>
+      bridge.invoke('preview:readImage', url)
+    ).build(title, initial.environment, options)
+    await bridge.invoke('preview:exported', html)
   }
 
   /** `scroll`: where the editor stands in the text, when known. */

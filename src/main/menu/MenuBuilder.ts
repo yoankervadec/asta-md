@@ -61,6 +61,9 @@ export abstract class MenuBuilder {
       this.command('save'),
       this.command('saveAs'),
       this.separator,
+      this.command('exportHtml'),
+      this.command('exportPdf'),
+      this.separator,
       this.command('closeWindow')
     ]
   }

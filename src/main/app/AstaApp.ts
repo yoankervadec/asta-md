@@ -16,6 +16,8 @@ import { ComponentCommands } from '../commands/ComponentCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { ComponentFolder } from '../components/ComponentFolder'
 import { createComponentFile } from '../components/createComponentFile'
+import { ExportCommands } from '../commands/ExportCommands'
+import { DocumentExporter } from '../export/DocumentExporter'
 import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
@@ -23,7 +25,7 @@ import { IpcRouter } from '../ipc/IpcRouter'
 import { LinkOpener } from '../links/LinkOpener'
 import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
-import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
+import { DocumentResourceProtocol, readImageAsDataUrl } from '../protocols/DocumentResourceProtocol'
 import { SettingsService } from '../settings/SettingsService'
 import { AppStateStore } from '../state/AppStateStore'
 import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
@@ -46,6 +48,7 @@ export class AstaApp {
   private readonly files = new TextFileService()
   private readonly commands = new CommandService()
   private readonly arranger = new WindowArranger(this.platform)
+  private readonly exporter = new DocumentExporter(this.platform)
   private settings!: SettingsService
   private styles!: UserStyleService
   private environments!: EnvironmentService
@@ -158,6 +161,7 @@ export class AstaApp {
       new FileCommands(this.windows),
       new WindowCommands(this.arranger),
       new PreviewCommands(),
+      new ExportCommands(this.exporter),
       new SettingsCommands(this.windows, this.settings, this.styles),
       new FontSizeCommands(this.windows, this.settings),
       new EnvironmentCommands(this.windows, this.environments),
@@ -194,7 +198,7 @@ export class AstaApp {
   }
 
   private registerIpc(): void {
-    const router = new IpcRouter(this.windows)
+    const router = new IpcRouter(this.windows, this.exporter)
     router.handle('window:getInitialState', (window) => window.getInitialState())
     router.handle('document:save', (window, snapshot, options) =>
       window.save(snapshot, options.saveAs)
@@ -255,7 +259,9 @@ export class AstaApp {
     )
     router.handle('preview:setScroll', (window, scroll) => window.preview?.setScroll(scroll))
     router.handle('preview:setCursor', (window, line) => window.preview?.setCursor(line))
-    router.handlePreview('preview:getInitialState', (preview) => preview.initialState)
+    router.handlePreviewPage('preview:getInitialState', (page) => page.initialState)
+    router.handleExportPage('preview:readImage', (_page, url) => readImageAsDataUrl(url))
+    router.handleExportPage('preview:exported', (page, html) => page.finish(html))
     router.handlePreview('preview:executeCommand', async (preview, id) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document
       await this.commands.execute(id, { window: document, surface: preview })

@@ -20,7 +20,8 @@ export class CodeHighlighter {
   private readonly didLoad = new Emitter<void>()
   /** Fires when a parser has loaded: blocks in its language can now be highlighted. */
   readonly onDidLoad = this.didLoad.event
-  private readonly loading = new Set<LanguageDescription>()
+  /** Parsers asked for, loaded or not, each settled once it is done either way. */
+  private readonly loading = new Map<LanguageDescription, Promise<void>>()
   /** Least recently used first (a Map keeps insertion order). */
   private readonly cache = new Map<string, string>()
 
@@ -54,13 +55,24 @@ export class CodeHighlighter {
     return html
   }
 
+  /**
+   * Settles once every parser asked for so far has loaded (or failed to): the
+   * next render then shows every block it can coloured. For an export, which
+   * cannot show code plain for a moment.
+   */
+  async whenLoaded(): Promise<void> {
+    await Promise.all(this.loading.values())
+  }
+
   private load(language: LanguageDescription): void {
     if (this.loading.has(language)) return
-    this.loading.add(language)
-    language.load().then(
-      () => this.didLoad.fire(),
-      // A parser that fails to load leaves its blocks plain; no retry.
-      () => undefined
+    this.loading.set(
+      language,
+      language.load().then(
+        () => this.didLoad.fire(),
+        // A parser that fails to load leaves its blocks plain; no retry.
+        () => undefined
+      )
     )
   }
 }
