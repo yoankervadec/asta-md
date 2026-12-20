@@ -74,6 +74,26 @@ export class PreviewView {
     this.trackWindowFocus()
   }
 
+  /**
+   * A link in the document was clicked: its destination as written. The page
+   * never navigates itself.
+   */
+  onDidClickLink(listener: (href: string) => void): void {
+    this.content.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (!link || event.button !== 0) return
+      event.preventDefault()
+      listener(link.getAttribute('href') ?? '')
+    })
+  }
+
+  /** Glides to the element with this id (a heading); false if there is none. */
+  revealId(id: string): boolean {
+    const target = this.content.querySelector(`[id="${CSS.escape(id)}"]`)
+    if (target) this.scrolling.reveal(target)
+    return target !== null
+  }
+
   /** The user double-clicked the document: the line there, and the word it selected. */
   onDidDoubleClick(listener: (target: SourceTarget) => void): void {
     this.content.addEventListener('dblclick', (event) => {

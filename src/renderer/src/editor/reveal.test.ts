@@ -2,7 +2,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { codeFolding, foldEffect, foldedRanges } from '@codemirror/language'
 import { EditorState, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { positionOfLine, revealPosition } from './reveal'
+import { positionOfLine, selectAndUnfold } from './reveal'
 
 describe('positionOfLine', () => {
   const doc = Text.of(['first line', 'a long paragraph', 'that wraps here', '', 'last'])
@@ -35,7 +35,7 @@ describe('positionOfLine', () => {
   })
 })
 
-describe('revealPosition', () => {
+describe('selectAndUnfold', () => {
   function state(doc: string): EditorState {
     return EditorState.create({ doc, extensions: [markdown(), codeFolding()] })
   }
@@ -45,7 +45,7 @@ describe('revealPosition', () => {
     let s = state(doc)
     s = s.update({ effects: foldEffect.of({ from: 3, to: 12 }) }).state
     const target = doc.indexOf('hidden')
-    s = s.update(revealPosition(s, target, 'top')).state
+    s = s.update(selectAndUnfold(s, target)).state
     expect(s.selection.main.head).toBe(target)
     expect(foldedRanges(s).size).toBe(0)
   })
@@ -53,7 +53,7 @@ describe('revealPosition', () => {
   it('leaves a fold that starts on the target line alone', () => {
     let s = state('# A\n\ntext')
     s = s.update({ effects: foldEffect.of({ from: 3, to: 9 }) }).state
-    s = s.update(revealPosition(s, 0, 'nearest')).state
+    s = s.update(selectAndUnfold(s, 0)).state
     expect(foldedRanges(s).size).toBe(1)
   })
 })

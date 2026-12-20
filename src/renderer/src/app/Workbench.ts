@@ -22,6 +22,7 @@ import { EditorLanguage } from '../editor/EditorLanguage'
 import { EditorOptions } from '../editor/EditorOptions'
 import { EditorScroller } from '../editor/EditorScroller'
 import { EditorStatus } from '../editor/EditorStatus'
+import { LinkFollower } from '../editor/LinkFollower'
 import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
@@ -57,6 +58,8 @@ export class Workbench {
   readonly editorStatus: EditorStatus
   /** The editor's side of the scroll sync: where it is in the text, and following the preview. */
   readonly editorScroller = new EditorScroller()
+  /** Cmd+click on a link, and "Open Link". */
+  readonly links: LinkFollower
   readonly document: DocumentSession
   readonly environment: DocumentEnvironment
   readonly formatter: DocumentFormatter
@@ -93,6 +96,7 @@ export class Workbench {
     this.keybindingResolver = new KeybindingResolver(DEFAULT_KEYBINDINGS, this.os)
     this.editorOptions = new EditorOptions(this.settings)
     this.editorStatus = new EditorStatus(initial.document.content)
+    this.links = new LinkFollower(bridge, this.os)
     // Components are written in Markdown documents only.
     this.language = new EditorLanguage(initial.document.filePath, this.componentAssist.extension())
     this.editor = new EditorController(initial.document.content, [
@@ -101,11 +105,13 @@ export class Workbench {
       this.editorOptions.extension(),
       this.editorStatus.extension(),
       this.editorScroller.extension(),
+      this.links.extension(),
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
     this.language.attach(this.editor)
     this.componentAssist.attach(this.editor)
+    this.links.attach(this.editor)
     this.foldFrontMatterIfWanted()
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     // Save As under another extension changes the language.
@@ -134,7 +140,7 @@ export class Workbench {
       new DocumentCommands(this.document),
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter, this.language),
-      new NavigationCommands(this.editor, this.commandBar),
+      new NavigationCommands(this.editor, this.commandBar, this.links),
       new ViewCommands(this.commandBar, this.layout, this.shortcutSheet),
       new RecentFileCommands(bridge, this.commandBar),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),
@@ -152,6 +158,8 @@ export class Workbench {
     bridge.handle('document:getSnapshot', () => this.document.snapshotForSave())
     bridge.handle('document:getText', () => this.editor.document.toString())
     bridge.on('document:replaced', (document) => this.replaceDocument(document))
+    bridge.on('editor:revealHeading', (anchor) => this.links.revealHeading(anchor))
+    if (initial.revealHeading) this.links.revealHeading(initial.revealHeading)
   }
 
   /**

@@ -2,7 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { frontMatterSyntax } from './frontMatter'
-import { documentHeadings, headingAt, plainText } from './outline'
+import { documentHeadings, headingAt, headingForAnchor, plainText } from './outline'
 
 function state(doc: string): EditorState {
   return EditorState.create({
@@ -62,5 +62,23 @@ describe('headingAt', () => {
   it('is the last heading at or before the position', () => {
     expect(headingAt(headings, headings[0].from)).toBe(0)
     expect(headingAt(headings, headings[1].from + 5)).toBe(1)
+  })
+})
+
+describe('headingForAnchor', () => {
+  const s = state('# Intro\n\n## Notes\n\n## Notes\n\n## Getting *Started*')
+
+  it('finds a heading by its anchor, repeats numbered as in the preview', () => {
+    expect(headingForAnchor(s, 'notes')?.from).toBe(documentHeadings(s)[1].from)
+    expect(headingForAnchor(s, 'notes-1')?.from).toBe(documentHeadings(s)[2].from)
+    expect(headingForAnchor(s, 'getting-started')?.text).toBe('Getting Started')
+  })
+
+  it('matches an anchor written as the heading reads', () => {
+    expect(headingForAnchor(s, 'Getting Started')?.text).toBe('Getting Started')
+  })
+
+  it('finds nothing for an unknown anchor', () => {
+    expect(headingForAnchor(s, 'missing')).toBeUndefined()
   })
 })

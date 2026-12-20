@@ -1,6 +1,7 @@
 import MarkdownIt, { type Env, type Token } from 'markdown-it'
 import type { MarkdownRenderer } from '../components/ComponentExpander'
 import type { LineRange, SourceLines } from '../components/MappedText'
+import { HeadingSlugger } from '../markdown/headingSlug'
 import { CLOSING_MARKER, openingMarker } from './sourceMarkers'
 
 export interface MarkdownItRendererOptions {
@@ -10,6 +11,11 @@ export interface MarkdownItRendererOptions {
    * preview needs them to follow the editor's scrolling.
    */
   readonly sourceMarkers?: boolean
+  /**
+   * Give each heading an id, as GitHub does (headingSlug.ts), so that
+   * `[link](#a-heading)` can find it. A heading written with an id keeps it.
+   */
+  readonly headingIds?: boolean
 }
 
 /**
@@ -31,9 +37,11 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     typographer: false
   })
   private readonly sourceMarkers: boolean
+  private readonly headingIds: boolean
 
   constructor(options: MarkdownItRendererOptions = {}) {
     this.sourceMarkers = options.sourceMarkers ?? false
+    this.headingIds = options.headingIds ?? false
     // markdown-it drops links to file: URLs by default; images on disk are part of
     // a note, and the page resolves them (DocumentResources). Script URLs stay out.
     const validateLink = this.markdownIt.validateLink.bind(this.markdownIt)
@@ -41,9 +49,11 @@ export class MarkdownItRenderer implements MarkdownRenderer {
   }
 
   render(markdown: string, lines?: SourceLines): string {
-    if (!this.sourceMarkers || !lines) return this.markdownIt.render(markdown)
     const env: Env = {}
-    return this.renderMarked(this.markdownIt.parse(markdown, env), env, lines)
+    const tokens = this.markdownIt.parse(markdown, env)
+    if (this.headingIds) addHeadingIds(tokens)
+    if (this.sourceMarkers && lines) return this.renderMarked(tokens, env, lines)
+    return this.markdownIt.renderer.render(tokens, this.markdownIt.options, env)
   }
 
   /**
@@ -81,5 +91,20 @@ export class MarkdownItRenderer implements MarkdownRenderer {
       }
     }
     return result
+  }
+}
+
+/** Each heading's id, from its text (the inline token after its opening). */
+function addHeadingIds(tokens: readonly Token[]): void {
+  const slugger = new HeadingSlugger()
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.type !== 'heading_open' || token.attrGet('id') !== null) continue
+    const text = (tokens[i + 1]?.children ?? [])
+      .filter((child) => child.type === 'text' || child.type === 'code_inline')
+      .map((child) => child.content)
+      .join('')
+    const slug = slugger.slug(text)
+    if (slug) token.attrSet('id', slug)
   }
 }

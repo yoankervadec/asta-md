@@ -75,7 +75,7 @@ export class PreviewSync {
     bridge.on('editor:reveal', ({ line, text, before }) => {
       scroller.follow(null)
       const pos = positionOfLine(editor.document, line, text, before)
-      editor.apply(revealPosition(editor.state, pos, 'nearest'))
+      revealPosition(editor, pos, 'nearest')
       editor.focus()
     })
   }

@@ -159,6 +159,11 @@ export const Commands = defineCommands({
     title: 'Go to Heading...',
     category: 'Go'
   },
+  openLink: {
+    id: 'editor.action.openLink',
+    title: 'Open Link',
+    category: 'Go'
+  },
 
   // Folding
   fold: { id: 'editor.fold', title: 'Fold', category: 'View' },

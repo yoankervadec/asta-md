@@ -6,6 +6,9 @@ import { blockExtent, markedBlocks } from './markedBlocks'
 /** Keys that scroll the page: pressing one means the user scrolls the preview. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
+/** Space left above a heading a link scrolls to. */
+const REVEAL_MARGIN = 16
+
 /**
  * Scrolls the preview along with the editor, and reports its own scrolling for
  * the editor to follow (see ScrollMap.ts for how a place in the text becomes a
@@ -69,6 +72,23 @@ export class PreviewScroller {
     if (!position) return this.glide.stop()
     this.leading = false
     this.scrollTo(glide)
+  }
+
+  /**
+   * Glides to `element` (a link to a heading was clicked), a little below the
+   * top. The preview then leads, as if the user had scrolled it: the editor
+   * follows.
+   */
+  reveal(element: Element): void {
+    this.follow(null)
+    this.leading = true
+    const top =
+      element.getBoundingClientRect().top -
+      this.scroller.getBoundingClientRect().top +
+      this.scroller.scrollTop -
+      REVEAL_MARGIN
+    const max = this.scroller.scrollHeight - this.scroller.clientHeight
+    this.glide.glide(() => Math.min(Math.max(top, 0), max))
   }
 
   /** The document line shown at `clientY` (from the top of the window). */

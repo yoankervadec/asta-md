@@ -6,6 +6,7 @@ import {
   type TransactionSpec
 } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import type { EditorController } from './EditorController'
 
 /*
  * Taking the user to a place in the document: Go to Heading, a double-click in
@@ -41,26 +42,27 @@ export function positionOfLine(doc: Text, line: number, word?: string, before = 
 }
 
 /**
- * Moves the cursor to `pos` and opens any fold that hides it. `top` scrolls it
+ * Puts the cursor at `pos`, opening any fold that hides it. `top` scrolls it
  * near the top of the window; `nearest` scrolls only if it is out of view.
  */
 export function revealPosition(
-  state: EditorState,
+  editor: EditorController,
   pos: number,
   place: 'top' | 'nearest'
-): TransactionSpec {
+): void {
+  const scroll = EditorView.scrollIntoView(pos, {
+    y: place === 'top' ? 'start' : 'nearest',
+    yMargin: 48
+  })
+  editor.applyAndScroll(selectAndUnfold(editor.state, pos), scroll)
+}
+
+/** The cursor at `pos`, with the folds that hide it opened. */
+export function selectAndUnfold(state: EditorState, pos: number): TransactionSpec {
   const unfold: ReturnType<typeof unfoldEffect.of>[] = []
   foldedRanges(state).between(0, state.doc.length, (from, to) => {
     // A fold hides (from, to]: the line it starts on stays visible.
     if (from < pos && pos <= to) unfold.push(unfoldEffect.of({ from, to }))
   })
-  const scroll =
-    place === 'top'
-      ? EditorView.scrollIntoView(pos, { y: 'start', yMargin: 48 })
-      : EditorView.scrollIntoView(pos, { y: 'nearest', yMargin: 48 })
-  return {
-    selection: EditorSelection.cursor(pos),
-    effects: [...unfold, scroll],
-    userEvent: 'select'
-  }
+  return { selection: EditorSelection.cursor(pos), effects: unfold, userEvent: 'select' }
 }

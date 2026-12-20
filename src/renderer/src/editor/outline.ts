@@ -1,5 +1,6 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState } from '@codemirror/state'
+import { HeadingSlugger, slugify } from '@shared/markdown/headingSlug'
 
 /*
  * The document's outline: its headings, read from the editor's syntax tree, so
@@ -38,6 +39,19 @@ export function documentHeadings(state: EditorState): OutlineHeading[] {
     }
   })
   return headings
+}
+
+/**
+ * The heading a link anchor (`#getting-started`) names, with the preview's
+ * anchors (headingSlug.ts). An anchor written by hand ("#Getting Started") is
+ * matched too, through its own slug.
+ */
+export function headingForAnchor(state: EditorState, anchor: string): OutlineHeading | undefined {
+  const headings = documentHeadings(state)
+  const slugger = new HeadingSlugger()
+  const slugs = headings.map((heading) => slugger.slug(heading.text))
+  const index = slugs.indexOf(anchor)
+  return headings[index >= 0 ? index : slugs.indexOf(slugify(anchor))]
 }
 
 /** The heading whose section holds `pos`: the last one starting at or before it. */

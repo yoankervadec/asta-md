@@ -22,6 +22,8 @@ export class EditorController {
 
   private savedState: EditorState
   private view: EditorView | undefined
+  /** A scroll asked for before the view existed: done when it is created. */
+  private pendingScroll: StateEffect<unknown> | undefined
   /** Everything the editor was created with, for a fresh state (replaceDocument). */
   private readonly extensions: readonly Extension[]
 
@@ -50,7 +52,8 @@ export class EditorController {
 
   mount(parent: HTMLElement): void {
     if (this.view) this.unmount()
-    this.view = new EditorView({ state: this.savedState, parent })
+    this.view = new EditorView({ state: this.savedState, parent, scrollTo: this.pendingScroll })
+    this.pendingScroll = undefined
   }
 
   unmount(): void {
@@ -78,6 +81,16 @@ export class EditorController {
     const transaction = this.savedState.update(spec)
     this.savedState = transaction.state
     if (transaction.docChanged) this.didChangeDocument.fire(transaction.newDoc)
+  }
+
+  /**
+   * Applies a change and scrolls with `scroll` (an EditorView.scrollIntoView
+   * effect). Before the editor is shown, the scroll waits until it is.
+   */
+  applyAndScroll(spec: TransactionSpec, scroll: StateEffect<unknown>): void {
+    if (this.view) return this.view.dispatch(spec, { effects: scroll })
+    this.apply(spec)
+    this.pendingScroll = scroll
   }
 
   /**

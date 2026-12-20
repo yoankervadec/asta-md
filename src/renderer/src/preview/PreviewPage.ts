@@ -5,6 +5,8 @@ import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { PreviewBridge } from '@shared/ipc/bridge'
 import type { PreviewInitialState } from '@shared/ipc/contract'
+import { parseLinkTarget } from '@shared/links/LinkTarget'
+import { slugify } from '@shared/markdown/headingSlug'
 import { DocumentResources } from '@shared/preview/DocumentResources'
 import { MarkdownItRenderer } from '@shared/preview/MarkdownItRenderer'
 import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
@@ -24,8 +26,14 @@ import { PreviewView } from './PreviewView'
 export class PreviewPage {
   private readonly view: PreviewView
   private readonly userStyles: UserStyleController
-  /** Marks each block with its lines in the document, for the scroll sync. */
-  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer({ sourceMarkers: true })
+  /**
+   * Marks each block with its lines in the document, for the scroll sync, and
+   * gives headings ids, for links to them.
+   */
+  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer({
+    sourceMarkers: true,
+    headingIds: true
+  })
   private text: string
   private components: ComponentSet
   /** Where the document's images are: its folder. */
@@ -64,6 +72,12 @@ export class PreviewPage {
     bridge.on('preview:scroll', (scroll) => this.view.scrolling.follow(scroll))
     this.view.scrolling.onDidScroll((scroll) => void bridge.invoke('preview:didScroll', scroll))
     this.view.onDidDoubleClick((target) => void bridge.invoke('preview:revealInEditor', target))
+    this.view.onDidClickLink((href) => {
+      const target = parseLinkTarget(href)
+      if (target?.kind !== 'heading') return void bridge.invoke('preview:openLink', href)
+      // An anchor written as the heading reads ("#Getting Started") finds it too.
+      if (!this.view.revealId(target.fragment)) this.view.revealId(slugify(target.fragment))
+    })
     bridge.on('preview:components', (sources) => {
       this.components = ComponentSet.fromSources(sources)
       this.render()

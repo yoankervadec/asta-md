@@ -101,6 +101,10 @@ export class DocumentWindow implements AppWindow {
   private initialContent: string
   private dirty = false
   private previewWindow: PreviewWindow | undefined
+  /** The page has asked for its initial state: it can be sent events. */
+  private pageReady = false
+  /** A heading to show, asked for before the page was ready. */
+  private pendingHeading: string | undefined
   private closeConfirmed = false
   private closePromptOpen = false
   private readonly subscriptions: Disposable[] = []
@@ -223,8 +227,11 @@ export class DocumentWindow implements AppWindow {
       settings: this.environment.settings,
       styles: this.environment.editorStyles,
       environment: this.environment.info,
-      components: this.environment.components
+      components: this.environment.components,
+      revealHeading: this.pendingHeading ?? null
     }
+    this.pendingHeading = undefined
+    this.pageReady = true
     // Keep the content for a renderer reload during development only.
     if (!is.dev) this.initialContent = ''
     return state
@@ -232,6 +239,15 @@ export class DocumentWindow implements AppWindow {
 
   // ---------------------------------------------------------------------------
   // Commands
+
+  /**
+   * Shows a heading of the document, by its anchor. A page still loading gets
+   * it with its initial state.
+   */
+  revealHeading(fragment: string): void {
+    if (this.pageReady) this.renderer.emit('editor:revealHeading', fragment)
+    else this.pendingHeading = fragment
+  }
 
   focus(): void {
     if (this.browserWindow.isMinimized()) this.browserWindow.restore()

@@ -115,6 +115,8 @@ export interface InitialWindowState {
   readonly environment: EnvironmentInfo
   /** Effective component files: global, with the environment's replacing them by name. */
   readonly components: readonly ComponentSource[]
+  /** A heading to show once open (a link to "file.md#heading"), by its anchor; null: none. */
+  readonly revealHeading: string | null
 }
 
 /** What "New Component..." asks main to create. */
@@ -191,6 +193,11 @@ export interface MainApi {
    * save changes). A file open in another window focuses that window instead.
    */
   'recent:open': (path: string) => void
+  /**
+   * Follow a link of the document (Cmd+click): a web page, or a file relative to
+   * the document. Links to its own headings are followed by the editor itself.
+   */
+  'link:open': (href: string) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
@@ -227,6 +234,8 @@ export interface RendererEvents {
   'preview:scrolled': (scroll: SourceScrollPosition) => void
   /** A place picked in the preview (double-click): the editor puts the cursor there. */
   'editor:reveal': (target: SourceTarget) => void
+  /** Show a heading, by its anchor (a link to "this-file.md#heading" was followed). */
+  'editor:revealHeading': (fragment: string) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -268,6 +277,8 @@ export interface PreviewApi {
    * focuses the document window if its setting says so.
    */
   'preview:revealInEditor': (target: SourceTarget) => void
+  /** A link was clicked in the preview, other than to the page's own headings. */
+  'preview:openLink': (href: string) => void
 }
 
 /** Main -> preview, fire and forget. */

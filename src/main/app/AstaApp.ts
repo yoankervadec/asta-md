@@ -20,6 +20,7 @@ import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
 import { IpcRouter } from '../ipc/IpcRouter'
+import { LinkOpener } from '../links/LinkOpener'
 import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
@@ -239,6 +240,12 @@ export class AstaApp {
         .map((path) => describeRecentFile(path, home))
     })
     router.handle('recent:open', (window, path) => this.windows.openInWindow(window, path))
+    const links = new LinkOpener({ openFile: (path) => this.windows.openFile(path) })
+    router.handle('link:open', (window, href) => links.open(href, window))
+    router.handlePreview('preview:openLink', async (preview, href) => {
+      const document = this.windows.targetOf(preview.browserWindow)?.document
+      if (document) await links.open(href, document)
+    })
     router.handle('command:execute', (window, id) =>
       this.commands.execute(id, { window, surface: window })
     )

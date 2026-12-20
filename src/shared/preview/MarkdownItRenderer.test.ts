@@ -148,3 +148,24 @@ describe('source line markers (scroll sync)', () => {
     expect(preview('# Title')).toBe('<h1>Title</h1>\n')
   })
 })
+
+describe('heading ids', () => {
+  const renderer = new MarkdownItRenderer({ headingIds: true })
+
+  it('gives headings GitHub-style ids, numbered when repeated', () => {
+    expect(renderer.render('# Getting **Started**!\n\n## Notes\n\n## Notes')).toBe(
+      '<h1 id="getting-started">Getting <strong>Started</strong>!</h1>\n' +
+        '<h2 id="notes">Notes</h2>\n<h2 id="notes-1">Notes</h2>\n'
+    )
+  })
+
+  it('counts code in the heading text', () => {
+    expect(renderer.render('# Run `npm test`')).toBe(
+      '<h1 id="run-npm-test">Run <code>npm test</code></h1>\n'
+    )
+  })
+
+  it('is off by default', () => {
+    expect(new MarkdownItRenderer().render('# Title')).toBe('<h1>Title</h1>\n')
+  })
+})
