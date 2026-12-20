@@ -64,6 +64,16 @@ export class EditorStatus extends Store<EditorStatusState> {
     ]
   }
 
+  /** Another document replaced the editor's: everything is read again from it. */
+  reset(state: EditorState): void {
+    clearTimeout(this.wordTimer)
+    this.update({
+      ...EditorStatus.cursorState(state),
+      words: countWords(state.doc.toString()),
+      scrolledFromTop: false
+    })
+  }
+
   private static cursorState(
     state: EditorState
   ): Pick<EditorStatusState, 'line' | 'column' | 'cursors' | 'selectedChars'> {

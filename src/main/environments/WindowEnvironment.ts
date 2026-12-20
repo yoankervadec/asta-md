@@ -137,6 +137,16 @@ export class WindowEnvironment {
     return this.refresh()
   }
 
+  /**
+   * The window now shows another document: its front matter and folder decide
+   * the environment. This window's own values (font size) stay.
+   */
+  setDocument(filePath: string, content: string): Promise<void> {
+    this.filePath = filePath
+    this.documentName = readFrontMatterValue(content, ENVIRONMENT_KEY) ?? null
+    return this.refresh()
+  }
+
   /** Looks up the folder default and the environment again. */
   async refresh(): Promise<void> {
     const lookup = ++this.lookup

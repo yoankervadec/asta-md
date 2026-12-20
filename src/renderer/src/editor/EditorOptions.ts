@@ -70,7 +70,8 @@ export class EditorOptions {
     this.refresh()
   }
 
-  private refresh(): void {
+  /** Applies every option again, e.g. to a fresh editor state (another document). */
+  refresh(): void {
     this.editor?.reconfigure([
       this.wrapping.reconfigure(this.wrappingExtension()),
       this.indentation.reconfigure(this.indentationExtension()),

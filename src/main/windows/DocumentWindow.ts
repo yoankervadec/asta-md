@@ -329,6 +329,31 @@ export class DocumentWindow implements AppWindow {
     return { status: 'saved', filePath: target }
   }
 
+  /**
+   * Shows another file in this window, in place of the document: the window
+   * keeps its place, size and pin; the editor starts afresh (no undo history).
+   * Unsaved changes are offered to be saved first. False if the user cancelled.
+   */
+  async replaceDocument(filePath: string, content: string): Promise<boolean> {
+    if (this.dirty && !(await this.askToSaveChanges())) return false
+    if (this.browserWindow.isDestroyed()) return false
+
+    const oldPath = this.filePath
+    this.filePath = filePath
+    this.dirty = false
+    // Kept for a renderer reload during development, as at creation.
+    if (is.dev) this.initialContent = content
+    this.updateRepresentation()
+    // Settings, styles and components of the new document's environment reach
+    // the renderer before the document itself.
+    await this.environment.setDocument(filePath, content)
+    this.renderer.emit('document:replaced', { ...this.info, content })
+    this.previewWindow?.setDocument(this.info)
+    this.previewWindow?.setText(content)
+    this.didChangePath.fire({ oldPath, newPath: filePath })
+    return true
+  }
+
   // ---------------------------------------------------------------------------
   // Internals
 
@@ -396,9 +421,28 @@ export class DocumentWindow implements AppWindow {
     keepPageInPlace(win.webContents, (path) => this.didRequestOpen.fire(path))
   }
 
-  /** The macOS-style "Do you want to save the changes...?" sheet. */
+  /** Closing with unsaved changes: ask first, then close unless cancelled. */
   private async confirmClose(): Promise<void> {
     if (this.closePromptOpen) return
+    try {
+      if (!(await this.askToSaveChanges())) return this.didCancelClose.fire()
+      this.closeConfirmed = true
+      this.didConfirmClose.fire()
+      this.browserWindow.close()
+    } catch (error) {
+      console.error('[window] close failed', error)
+      this.didCancelClose.fire()
+    }
+  }
+
+  /**
+   * The macOS-style "Do you want to save the changes...?" sheet, before the
+   * document goes away (closing, or another file in its place). True when it may
+   * go: saved, or the user chose Don't Save. False on Cancel, a cancelled or
+   * failed save, or while the sheet is already open.
+   */
+  private async askToSaveChanges(): Promise<boolean> {
+    if (this.closePromptOpen) return false
     this.closePromptOpen = true
     try {
       const SAVE = 0
@@ -411,21 +455,10 @@ export class DocumentWindow implements AppWindow {
         defaultId: SAVE,
         cancelId: 2
       })
-
-      if (response === SAVE) {
-        const snapshot = await this.renderer.request('document:getSnapshot')
-        const result = await this.save(snapshot, false)
-        if (result.status !== 'saved') return this.didCancelClose.fire()
-      } else if (response !== DONT_SAVE) {
-        return this.didCancelClose.fire()
-      }
-
-      this.closeConfirmed = true
-      this.didConfirmClose.fire()
-      this.browserWindow.close()
-    } catch (error) {
-      console.error('[window] close failed', error)
-      this.didCancelClose.fire()
+      if (response === DONT_SAVE) return true
+      if (response !== SAVE) return false
+      const snapshot = await this.renderer.request('document:getSnapshot')
+      return (await this.save(snapshot, false)).status === 'saved'
     } finally {
       this.closePromptOpen = false
     }

@@ -450,6 +450,8 @@
   }
 
   .command-bar__label {
+    flex: 0 0 auto;
+    max-width: 75%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -463,8 +465,12 @@
     font-weight: 600;
   }
 
+  /* A shortcut, or a long note (a recent file's folder): that one gives way first. */
   .command-bar__hint {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font: inherit;
     font-size: calc(11px * var(--ui-scale));
     color: var(--muted);

@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { basename, dirname, resolve, sep } from 'node:path'
+import type { RecentFile } from '@shared/ipc/contract'
 import type { AppStateStore } from './AppStateStore'
 
 /** Enough to find any file worked on lately, few enough to stay a short list. */
@@ -45,6 +46,17 @@ export class RecentFiles {
       })
     }
     return files.filter((p) => !missing.has(p))
+  }
+}
+
+/** A recent file as the command bar lists it: name, then its folder with "~" for home. */
+export function describeRecentFile(path: string, home: string): RecentFile {
+  const folder = dirname(path)
+  const inHome = folder === home || folder.startsWith(home + sep)
+  return {
+    path,
+    name: basename(path),
+    folder: inHome ? `~${folder.slice(home.length)}` : folder
   }
 }
 

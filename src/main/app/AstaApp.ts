@@ -1,5 +1,6 @@
 import { BrowserWindow, Menu, app } from 'electron'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { Commands } from '@shared/commands/commands'
 import { isValidEnvironmentName } from '@shared/environments/environments'
@@ -24,7 +25,7 @@ import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
 import { SettingsService } from '../settings/SettingsService'
 import { AppStateStore } from '../state/AppStateStore'
-import { RecentFiles } from '../state/RecentFiles'
+import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 import { WindowManager } from '../windows/WindowManager'
@@ -227,6 +228,14 @@ export class AstaApp {
       // Every window in that folder or below may follow the new default.
       await Promise.all(this.windows.all().map((w) => w.environment.refresh()))
     })
+    router.handle('recent:list', async (window) => {
+      const current = window.path && resolve(window.path)
+      const home = homedir()
+      return (await this.recentFiles.list())
+        .filter((path) => path !== current)
+        .map((path) => describeRecentFile(path, home))
+    })
+    router.handle('recent:open', (window, path) => this.windows.openInWindow(window, path))
     router.handle('command:execute', (window, id) =>
       this.commands.execute(id, { window, surface: window })
     )

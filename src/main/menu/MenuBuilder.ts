@@ -56,6 +56,7 @@ export abstract class MenuBuilder {
       this.command('newFile'),
       this.command('openFile'),
       ...this.recentItems(),
+      this.command('quickOpen'),
       this.separator,
       this.command('save'),
       this.command('saveAs'),

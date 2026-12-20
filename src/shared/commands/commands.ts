@@ -32,6 +32,11 @@ export const Commands = defineCommands({
     category: 'File'
   },
   openFile: { id: 'workbench.action.files.openFile', title: 'Open...', category: 'File' },
+  quickOpen: {
+    id: 'workbench.action.quickOpen',
+    title: 'Open Recent File...',
+    category: 'File'
+  },
   save: { id: 'workbench.action.files.save', title: 'Save', category: 'File' },
   saveAs: { id: 'workbench.action.files.saveAs', title: 'Save As...', category: 'File' },
   closeWindow: { id: 'workbench.action.closeWindow', title: 'Close Window', category: 'File' },

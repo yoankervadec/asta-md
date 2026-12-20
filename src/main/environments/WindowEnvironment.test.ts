@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Emitter } from '@shared/events/Emitter'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/settings/schema'
@@ -49,5 +51,20 @@ describe('WindowEnvironment window overrides', () => {
     environment.setWindowOverride('editor.fontSize', 20)
     settings.save({ 'editor.fontSize': 16 })
     expect(environment.settings['editor.fontSize']).toBe(16)
+  })
+})
+
+describe('WindowEnvironment.setDocument', () => {
+  it("follows the new document's front matter, and keeps the window's own values", async () => {
+    const { environment } = windowEnvironment()
+    environment.setWindowOverride('editor.fontSize', 20)
+    const folder = tmpdir()
+
+    await environment.setDocument(join(folder, 'a.md'), '---\nenv: journal\n---\n# A')
+    expect(environment.info).toMatchObject({ name: 'journal', source: 'document' })
+
+    await environment.setDocument(join(folder, 'b.md'), '# B')
+    expect(environment.info.name).toBeNull()
+    expect(environment.settings['editor.fontSize']).toBe(20)
   })
 })

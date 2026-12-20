@@ -55,6 +55,18 @@ export class DocumentSession extends Store<DocumentState> {
     return this.bridge.invoke('document:save', this.snapshotForSave(), { saveAs })
   }
 
+  /**
+   * Another document replaced this one in the editor (already done): it is the
+   * saved text now. Saves still in flight belong to the old document.
+   */
+  reset(info: DocumentInfo): void {
+    this.savedText = this.editor.document
+    // A new revision, so an old save's revision can never match a new one's.
+    this.revision += 1
+    this.inFlight.clear()
+    this.update({ filePath: info.filePath, displayName: info.displayName, dirty: false })
+  }
+
   addSaveParticipant(participant: SaveParticipant): Disposable {
     this.saveParticipants.push(participant)
     return () => {
@@ -88,7 +100,9 @@ export class DocumentSession extends Store<DocumentState> {
 
   private handleSaved(event: DocumentSavedEvent): void {
     const text = this.inFlight.get(event.revision)
-    if (text) this.savedText = text
+    // Every save is registered first: an unknown one was for a replaced document.
+    if (!text) return
+    this.savedText = text
     for (const revision of this.inFlight.keys()) {
       if (revision <= event.revision) this.inFlight.delete(revision)
     }

@@ -138,6 +138,22 @@ export class WindowManager implements WindowLookup {
     return window
   }
 
+  /**
+   * Shows a file in `window`, in place of its document, so moving between files
+   * does not pile up windows. One window per file still holds: a file open in
+   * another window brings that window to the front instead.
+   */
+  async openInWindow(window: DocumentWindow, rawPath: string): Promise<void> {
+    const filePath = resolve(rawPath)
+    if (window.path && resolve(window.path) === filePath) return window.focus()
+    const existing = this.byPath.get(filePath)
+    if (existing) return existing.focus()
+
+    const content = await this.read(filePath)
+    if (content === undefined) return
+    if (await window.replaceDocument(filePath, content)) this.deps.recentFiles.add(filePath)
+  }
+
   private create(options: ConstructorParameters<typeof DocumentWindow>[0]): DocumentWindow {
     const window = new DocumentWindow(
       { ...options, position: options.position ?? this.nextPosition() },

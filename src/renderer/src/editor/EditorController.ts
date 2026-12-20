@@ -22,17 +22,17 @@ export class EditorController {
 
   private savedState: EditorState
   private view: EditorView | undefined
+  /** Everything the editor was created with, for a fresh state (replaceDocument). */
+  private readonly extensions: readonly Extension[]
 
   constructor(initialText: string, extensions: readonly Extension[]) {
-    this.savedState = EditorState.create({
-      doc: initialText,
-      extensions: [
-        ...extensions,
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) this.didChangeDocument.fire(update.state.doc)
-        })
-      ]
-    })
+    this.extensions = [
+      ...extensions,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) this.didChangeDocument.fire(update.state.doc)
+      })
+    ]
+    this.savedState = EditorState.create({ doc: initialText, extensions: this.extensions })
   }
 
   /** The live state (from the view when mounted). */
@@ -78,6 +78,24 @@ export class EditorController {
     const transaction = this.savedState.update(spec)
     this.savedState = transaction.state
     if (transaction.docChanged) this.didChangeDocument.fire(transaction.newDoc)
+  }
+
+  /**
+   * Starts afresh with another text: a new EditorState, so no undo history,
+   * selection or folds carry over, scrolled to the top. Fires no document
+   * change: this is another document, not an edit.
+   *
+   * Compartments come back with the content they were created with: their
+   * owners (EditorOptions) must apply their current one again.
+   */
+  replaceDocument(text: string): void {
+    const state = EditorState.create({ doc: text, extensions: this.extensions })
+    if (!this.view) {
+      this.savedState = state
+      return
+    }
+    this.view.setState(state)
+    this.view.scrollDOM.scrollTop = 0
   }
 
   /** Applies effects (e.g. compartment reconfigurations), mounted or not. */

@@ -37,6 +37,20 @@ export interface DocumentInfo {
   readonly displayName: string
 }
 
+/** A document and its text: what a window shows. */
+export interface DocumentContent extends DocumentInfo {
+  readonly content: string
+}
+
+/** A file in the recent files list. */
+export interface RecentFile {
+  readonly path: string
+  /** File name. */
+  readonly name: string
+  /** Its folder, for display: the home folder shortened to "~". */
+  readonly folder: string
+}
+
 export interface WindowState {
   readonly alwaysOnTop: boolean
   /** The document's preview window is open. */
@@ -70,7 +84,7 @@ export interface EnvironmentInfo {
 
 export interface InitialWindowState {
   readonly os: OperatingSystem
-  readonly document: DocumentInfo & { readonly content: string }
+  readonly document: DocumentContent
   readonly window: WindowState
   /** Effective settings: global, then the environment's. */
   readonly settings: Settings
@@ -133,6 +147,16 @@ export interface MainApi {
   'components:create': (request: NewComponentRequest) => void
   /** The document's text, for its open preview (sent after a short pause in typing). */
   'preview:setText': (text: string) => void
+  /**
+   * Recently opened or saved files that still exist, most recent first, without
+   * this window's own document.
+   */
+  'recent:list': () => RecentFile[]
+  /**
+   * Shows a file in this window, in place of its document (after offering to
+   * save changes). A file open in another window focuses that window instead.
+   */
+  'recent:open': (path: string) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
@@ -155,6 +179,11 @@ export interface RendererApi {
 export interface RendererEvents {
   'window:stateChanged': (state: WindowState) => void
   'document:saved': (event: DocumentSavedEvent) => void
+  /**
+   * The window now shows another document (Open Recent File). Its environment's
+   * settings, styles and components were sent just before.
+   */
+  'document:replaced': (document: DocumentContent) => void
   /** Effective settings changed: settings.json, or the environment's. */
   'settings:changed': (settings: Settings) => void
   'environment:changed': (environment: EnvironmentInfo) => void

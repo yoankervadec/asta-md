@@ -1,5 +1,5 @@
 import type { AstaBridge } from '@shared/ipc/bridge'
-import type { InitialWindowState } from '@shared/ipc/contract'
+import type { DocumentContent, InitialWindowState } from '@shared/ipc/contract'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
@@ -10,6 +10,7 @@ import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { FormatCommands } from '../commands/FormatCommands'
+import { RecentFileCommands } from '../commands/RecentFileCommands'
 import { ViewCommands } from '../commands/ViewCommands'
 import { ComponentStore } from '../components/ComponentStore'
 import { DocumentSession } from '../document/DocumentSession'
@@ -92,10 +93,7 @@ export class Workbench {
     ])
     this.editorOptions.attach(this.editor)
     this.componentAssist.attach(this.editor)
-    if (this.settings.current['editor.foldFrontMatter']) {
-      const fold = foldFrontMatter(this.editor.state)
-      if (fold) this.editor.apply(fold)
-    }
+    this.foldFrontMatterIfWanted()
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
     this.appearance = new AppearanceController(this.settings, this.environment)
@@ -112,6 +110,7 @@ export class Workbench {
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter),
       new ViewCommands(this.commandBar, this.layout),
+      new RecentFileCommands(bridge, this.commandBar),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),
       new ComponentCommands(
         bridge,
@@ -126,6 +125,27 @@ export class Workbench {
     bridge.handle('command:execute', (id) => this.commands.executeLocal(id))
     bridge.handle('document:getSnapshot', () => this.document.snapshotForSave())
     bridge.handle('document:getText', () => this.editor.document.toString())
+    bridge.on('document:replaced', (document) => this.replaceDocument(document))
+  }
+
+  /**
+   * The window now shows another file (Open Recent File): a fresh editor, as if
+   * the window had just opened it. Settings, styles and components for it came
+   * just before, through their own events; the preview is updated by main.
+   */
+  private replaceDocument(document: DocumentContent): void {
+    this.editor.replaceDocument(document.content)
+    this.editorOptions.refresh()
+    this.foldFrontMatterIfWanted()
+    this.editorStatus.reset(this.editor.state)
+    this.document.reset(document)
+    this.environment.reset()
+  }
+
+  private foldFrontMatterIfWanted(): void {
+    if (!this.settings.current['editor.foldFrontMatter']) return
+    const fold = foldFrontMatter(this.editor.state)
+    if (fold) this.editor.apply(fold)
   }
 
   /** Facts available to keybinding `when` clauses. */

@@ -34,6 +34,15 @@ export class DocumentEnvironment extends Store<EnvironmentInfo> {
     bridge.on('environment:changed', (info) => this.update(info))
   }
 
+  /**
+   * Another document replaced this one in the editor. Main read its front
+   * matter itself, so there is nothing to report.
+   */
+  reset(): void {
+    clearTimeout(this.reportTimer)
+    this.reported = this.readFrontMatter()
+  }
+
   /** Names of the environments that exist. */
   list(): Promise<string[]> {
     return this.bridge.invoke('environment:list')

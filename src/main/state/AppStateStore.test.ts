@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EMPTY_APP_STATE, parseAppState } from './appState'
 import { AppStateStore } from './AppStateStore'
-import { RecentFiles } from './RecentFiles'
+import { describeRecentFile, RecentFiles } from './RecentFiles'
 
 let root: string
 
@@ -109,5 +109,21 @@ describe('RecentFiles', () => {
     recent.add('/b.md')
     recent.remove('/a.md')
     expect(store.current.recentFiles).toEqual(['/b.md'])
+  })
+})
+
+describe('describeRecentFile', () => {
+  it('shortens the home folder to ~', () => {
+    expect(describeRecentFile('/Users/me/notes/a.md', '/Users/me')).toEqual({
+      path: '/Users/me/notes/a.md',
+      name: 'a.md',
+      folder: '~/notes'
+    })
+    expect(describeRecentFile('/Users/me/a.md', '/Users/me').folder).toBe('~')
+  })
+
+  it('leaves other folders alone, including look-alikes of home', () => {
+    expect(describeRecentFile('/Users/meg/a.md', '/Users/me').folder).toBe('/Users/meg')
+    expect(describeRecentFile('/tmp/a.md', '/Users/me').folder).toBe('/tmp')
   })
 })

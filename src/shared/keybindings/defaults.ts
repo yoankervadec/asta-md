@@ -27,6 +27,7 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   // File
   { key: 'ctrl+n', mac: 'cmd+n', command: Commands.newFile.id },
   { key: 'ctrl+o', mac: 'cmd+o', command: Commands.openFile.id },
+  { key: 'ctrl+p', mac: 'cmd+p', command: Commands.quickOpen.id },
   { key: 'ctrl+s', mac: 'cmd+s', command: Commands.save.id },
   { key: 'ctrl+shift+s', mac: 'cmd+shift+s', command: Commands.saveAs.id },
   { key: 'ctrl+w', mac: 'cmd+w', command: Commands.closeWindow.id },
