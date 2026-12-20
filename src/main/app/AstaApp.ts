@@ -12,6 +12,7 @@ import { TextFileService } from '../documents/TextFileService'
 import { IpcRouter } from '../ipc/IpcRouter'
 import { createPlatform } from '../platform/createPlatform'
 import { SettingsService } from '../settings/SettingsService'
+import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 import { WindowManager } from '../windows/WindowManager'
 import { filesFromArgv } from './CommandLine'
@@ -28,6 +29,7 @@ export class AstaApp {
   private readonly files = new TextFileService()
   private readonly commands = new CommandService()
   private settings!: SettingsService
+  private styles!: UserStyleService
   private windows!: WindowManager
 
   private ready = false
@@ -70,13 +72,16 @@ export class AstaApp {
     // F12 toggles DevTools in development; Cmd/Ctrl+R reload is disabled in production.
     app.on('browser-window-created', (_event, window) => optimizer.watchWindowShortcuts(window))
 
-    this.settings = new SettingsService(join(app.getPath('userData'), 'settings.json'))
-    await this.settings.initialize()
+    const userData = app.getPath('userData')
+    this.settings = new SettingsService(join(userData, 'settings.json'))
+    this.styles = new UserStyleService(userData)
+    await Promise.all([this.settings.initialize(), this.styles.initialize()])
 
     this.windows = new WindowManager({
       platform: this.platform,
       files: this.files,
-      settings: this.settings
+      settings: this.settings,
+      styles: this.styles
     })
     this.windows.onDidCreateWindow((window) => this.watchWindow(window))
 
@@ -84,7 +89,7 @@ export class AstaApp {
     this.registerCommands([
       new FileCommands(this.windows),
       new WindowCommands(),
-      new SettingsCommands(this.windows, this.settings)
+      new SettingsCommands(this.windows, this.settings, this.styles)
     ])
     this.installMenu()
 

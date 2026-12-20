@@ -1,13 +1,83 @@
-import { Commands } from '@shared/commands/commands'
+import {
+  copyLineDown,
+  copyLineUp,
+  deleteLine,
+  indentLess,
+  indentMore,
+  insertBlankLine,
+  moveLineDown,
+  moveLineUp,
+  redo,
+  selectAll,
+  simplifySelection,
+  toggleComment,
+  undo
+} from '@codemirror/commands'
+import { foldAll, foldCode, unfoldAll, unfoldCode } from '@codemirror/language'
+import { findNext, findPrevious, openSearchPanel, selectNextOccurrence } from '@codemirror/search'
+import type { Command } from '@codemirror/view'
+import { Commands, type CommandKey } from '@shared/commands/commands'
+import {
+  addCursorVertically,
+  expandLineSelection,
+  indentOrInsertTab,
+  insertLineAbove,
+  openReplacePanel,
+  selectAllOccurrences
+} from '../editor/editingCommands'
 import type { EditorController } from '../editor/EditorController'
+import type { EditorOptions } from '../editor/EditorOptions'
 import type { CommandContribution, CommandRegistry } from './CommandRegistry'
 
+/**
+ * Editor commands, as a table: command (from the shared catalog) -> CodeMirror
+ * command. Adding an editor command is one line here plus its catalog entry.
+ */
+const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
+  undo,
+  redo,
+  selectAll,
+  find: openSearchPanel,
+  replace: openReplacePanel,
+  findNext,
+  findPrevious,
+
+  deleteLines: deleteLine,
+  moveLinesUp: moveLineUp,
+  moveLinesDown: moveLineDown,
+  copyLinesUp: copyLineUp,
+  copyLinesDown: copyLineDown,
+  insertLineAfter: insertBlankLine,
+  insertLineBefore: insertLineAbove,
+  indentLines: indentMore,
+  outdentLines: indentLess,
+  tab: indentOrInsertTab,
+  outdent: indentLess,
+  commentLine: toggleComment,
+
+  expandLineSelection,
+  addSelectionToNextFindMatch: selectNextOccurrence,
+  selectHighlights: selectAllOccurrences,
+  insertCursorAbove: addCursorVertically(false),
+  insertCursorBelow: addCursorVertically(true),
+  removeSecondaryCursors: simplifySelection,
+
+  fold: foldCode,
+  unfold: unfoldCode,
+  foldAll,
+  unfoldAll
+}
+
 export class EditorCommands implements CommandContribution {
-  constructor(private readonly editor: EditorController) {}
+  constructor(
+    private readonly editor: EditorController,
+    private readonly options: EditorOptions
+  ) {}
 
   register(commands: CommandRegistry): void {
-    commands.register(Commands.undo.id, () => this.editor.undo())
-    commands.register(Commands.redo.id, () => this.editor.redo())
-    commands.register(Commands.selectAll.id, () => this.editor.selectAll())
+    for (const [key, command] of Object.entries(EDITOR_COMMANDS)) {
+      commands.register(Commands[key as CommandKey].id, () => this.editor.run(command))
+    }
+    commands.register(Commands.toggleWordWrap.id, () => this.options.toggleWordWrap())
   }
 }

@@ -83,7 +83,35 @@ export abstract class MenuBuilder {
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        this.command('selectAll')
+        this.command('selectAll'),
+        this.separator,
+        this.command('find'),
+        this.command('replace'),
+        this.command('findNext'),
+        this.command('findPrevious'),
+        this.separator,
+        this.command('commentLine')
+      ]
+    }
+  }
+
+  /** Same grouping as VS Code's Selection menu. */
+  protected selectionMenu(): MenuItemConstructorOptions {
+    return {
+      label: 'Selection',
+      submenu: [
+        this.command('expandLineSelection'),
+        this.separator,
+        this.command('copyLinesUp'),
+        this.command('copyLinesDown'),
+        this.command('moveLinesUp'),
+        this.command('moveLinesDown'),
+        this.command('deleteLines'),
+        this.separator,
+        this.command('insertCursorAbove'),
+        this.command('insertCursorBelow'),
+        this.command('addSelectionToNextFindMatch'),
+        this.command('selectHighlights')
       ]
     }
   }
@@ -92,8 +120,19 @@ export abstract class MenuBuilder {
     return {
       label: 'View',
       submenu: [
-        this.command('toggleAlwaysOnTop', { type: 'checkbox' }),
+        this.command('toggleWordWrap'),
+        {
+          label: 'Folding',
+          submenu: [
+            this.command('fold'),
+            this.command('unfold'),
+            // Two-step shortcuts (Cmd+K Cmd+0) cannot be shown in native menus.
+            this.command('foldAll'),
+            this.command('unfoldAll')
+          ]
+        },
         this.separator,
+        this.command('toggleAlwaysOnTop', { type: 'checkbox' }),
         { role: 'togglefullscreen' },
         this.separator,
         this.command('toggleDevTools')

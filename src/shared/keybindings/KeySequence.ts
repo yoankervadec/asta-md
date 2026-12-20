@@ -42,6 +42,24 @@ const ELECTRON_KEY_NAMES: Record<string, string> = {
   pagedown: 'PageDown'
 }
 
+/** VS Code key name -> CodeMirror key name, for keys whose names differ. */
+const CODEMIRROR_KEY_NAMES: Record<string, string> = {
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  enter: 'Enter',
+  escape: 'Escape',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  tab: 'Tab',
+  space: 'Space',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown'
+}
+
 /** One key press with its modifiers, e.g. "cmd+shift+s". */
 export class KeyChord {
   constructor(
@@ -83,6 +101,20 @@ export class KeyChord {
     return parts.join('+')
   }
 
+  /**
+   * CodeMirror key name, e.g. "Shift-Meta-s". Modifiers are explicit (never "Mod")
+   * because the rule already says which key to use on which OS.
+   */
+  toCodeMirror(): string {
+    const m = this.modifiers
+    const key =
+      CODEMIRROR_KEY_NAMES[this.key] ??
+      (/^f\d+$/.test(this.key) ? this.key.toUpperCase() : this.key)
+    return [m.ctrl && 'Ctrl', m.alt && 'Alt', m.shift && 'Shift', m.meta && 'Meta', key]
+      .filter(Boolean)
+      .join('-')
+  }
+
   toString(): string {
     const m = this.modifiers
     return [m.ctrl && 'ctrl', m.shift && 'shift', m.alt && 'alt', m.meta && 'cmd', this.key]
@@ -111,6 +143,11 @@ export class KeySequence {
    */
   toAccelerator(os: OperatingSystem): string | undefined {
     return this.isChord ? undefined : this.chords[0].toAccelerator(os)
+  }
+
+  /** CodeMirror supports sequences natively: chords separated by spaces. */
+  toCodeMirror(): string {
+    return this.chords.map((c) => c.toCodeMirror()).join(' ')
   }
 
   toString(): string {

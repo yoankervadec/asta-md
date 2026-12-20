@@ -41,6 +41,21 @@ export const settingsSchema = z.object({
     .max(3)
     .default(1.6)
     .describe('Editor line height, as a multiple of the font size.'),
+  'editor.wordWrap': z
+    .enum(['off', 'on'])
+    .default('off')
+    .describe('Wrap long lines at the window edge. Toggle per window with Option+Z.'),
+  'editor.tabSize': z
+    .number()
+    .int()
+    .min(1)
+    .max(8)
+    .default(2)
+    .describe('Spaces inserted by Tab and used for indentation.'),
+  'editor.showFoldingControls': z
+    .enum(['mouseover', 'always', 'never'])
+    .default('mouseover')
+    .describe('When to show the fold chevrons next to headings.'),
   'editor.padding': z
     .number()
     .min(0)

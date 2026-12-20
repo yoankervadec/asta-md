@@ -6,7 +6,7 @@ Asta is an Electron app with three processes, plus a folder of code they share.
 src/
   shared/     Pure TypeScript used by every process (no Node, no DOM)
     commands/      Catalog of every command (ids, titles)
-    keybindings/   Key string parsing, default bindings (VS Code format)
+    keybindings/   Key parsing, default bindings (VS Code format), `when` clauses
     settings/      Settings schema (zod) and validation
     ipc/           The typed contract for every message between processes
     events/        Emitter<T>, Disposable
@@ -18,14 +18,20 @@ src/
     platform/      Platform interface + Mac / Windows implementations
     ipc/           IpcRouter (renderer -> main), RendererConnection (main -> renderer)
     documents/     TextFileService (atomic writes)
-    settings/      SettingsService (settings.json, live reload)
+    files/         WatchedTextFile (user files created from a template, reloaded live)
+    settings/      SettingsService (settings.json)
+    styles/        UserStyleService (editor.css), templates
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
   renderer/   The page: CodeMirror editor and React UI
     app/           Workbench: composition root for one window
     commands/      CommandRegistry + command contributions (Document, Editor)
     document/      DocumentSession: name, path, dirty state
-    editor/        EditorController (owns CodeMirror), base extensions
-    settings/      SettingsStore, AppearanceController (settings -> CSS variables)
+    editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
+                   folding, EditorOptions (runtime options), custom editing commands
+    keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
+    settings/      SettingsStore, AppearanceController (settings -> CSS variables),
+                   UserStyleController (injects editor.css)
+    styles/        App CSS, all inside the `app` cascade layer
     window/        WindowStateStore (always on top...)
     base/          Store<T> + useStore(): how services feed React
     ui/            React components (thin: they read stores and run commands)
@@ -44,9 +50,10 @@ src/
 - **React is a view layer.** Services are plain classes extending `Store<T>`;
   components read them with `useStore()`. The document text lives in CodeMirror,
   never in React state.
-- **Shortcuts are defined once**, in `shared/keybindings/defaults.ts`. For now the
-  native menu handles them (it shows them and routes them as commands); CodeMirror's
-  own keymap only gets editing keys that have no menu item.
+- **Shortcuts are defined once**, in `shared/keybindings/defaults.ts`, and handled in
+  one place: the renderer's `KeybindingService`. Electron gives the page the first
+  chance at every key, so when a binding runs the native menu never sees the key.
+  The menu only displays shortcuts, and handles them when the editor is not focused.
 
 ## How to...
 
@@ -67,6 +74,26 @@ src/
 2. Read it where needed: `settings.settings['x.y']` in main, `useStore(workbench.settings)`
    or `workbench.settings.current` in the renderer. Visual settings: map it to a CSS
    variable in `AppearanceController`.
+
+### Add a keybinding, or a condition on one
+
+Add a rule to `shared/keybindings/defaults.ts`. To limit it, give it a `when` clause
+using context keys (`editorHasSelection`, `editorHasMultipleSelections`,
+`editorTextFocus`). New context key: `contextKeys.register('name', () => value)` in the
+renderer, usually from the feature that owns the state.
+
+### Add an editor command
+
+Add it to the catalog, then one line to the `EDITOR_COMMANDS` table in
+`renderer/src/commands/EditorCommands.ts`, mapping it to a CodeMirror command. If
+CodeMirror has none, write it in `editor/editingCommands.ts` (as a `StateCommand`
+when possible, so it can be unit-tested without a browser).
+
+### Add a runtime editor option
+
+Settings that change the editor while it is open go through `EditorOptions`: one
+Compartment per option, reconfigured when settings change. No need to recreate the
+editor, so undo history and cursors survive.
 
 ### Add a message between processes
 
@@ -94,6 +121,21 @@ renderer marks exactly that text as saved, so anything typed during the save sta
 Save / Don't Save / Cancel sheet. To save, it asks the renderer for a snapshot
 (`document:getSnapshot`), saves, then closes. If this happens during Quit, `AstaApp`
 resumes the quit once the window is dealt with, or abandons it on Cancel.
+
+**A key press.** CodeMirror's keymap (built by `KeybindingService` from the rules) gets
+the key first. If a rule matches and its `when` clause holds, the command runs (locally,
+or forwarded to main) and the key is consumed. If not, CodeMirror's standard keys
+(arrows, word moves...) apply, then the native menu as a last resort. On macOS,
+Option+letter bindings are matched separately, because those keys type characters.
+
+## User stylesheet
+
+`editor.css` sits next to `settings.json`, is created on first launch with a guide to
+the available classes and variables, and reloads live. All of the app's CSS is in the
+`app` cascade layer and `editor.css` is unlayered, so user rules always win. CodeMirror's
+own parts (cursor, selection, find bar) are styled in `editor/theme.ts` from CSS
+variables, so users restyle them by setting variables. Token classes (`tok-heading1`,
+`tok-link`...) come from `editor/highlighting.ts` and are a public API: rename with care.
 
 ## Settings file
 

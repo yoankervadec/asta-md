@@ -1,23 +1,48 @@
 import { defaultKeymap, history } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
-import type { Extension } from '@codemirror/state'
-import { drawSelection, EditorView, keymap } from '@codemirror/view'
+import { languages } from '@codemirror/language-data'
+import { highlightSelectionMatches, search } from '@codemirror/search'
+import { EditorState, type Extension } from '@codemirror/state'
+import {
+  drawSelection,
+  dropCursor,
+  EditorView,
+  keymap,
+  rectangularSelection
+} from '@codemirror/view'
+import { highlighting } from './highlighting'
+import { editorTheme } from './theme'
 
 /**
- * The editor's starting set of CodeMirror extensions. Later phases add theirs
- * (folding, highlighting, multi-cursor keys, formatter...) by appending to this list
- * or, for things that change at runtime, through compartments in EditorController.
- *
- * Undo/redo/select-all keys are deliberately NOT bound here: they are bound once in
- * shared/keybindings/defaults.ts and arrive through the native menu as commands, so
- * a key is never handled twice.
+ * The editor's fixed set of CodeMirror extensions. Options that change at runtime
+ * live in EditorOptions; keybindings come from KeybindingService.
  */
 export function baseExtensions(): Extension[] {
   return [
     history(),
     drawSelection(),
-    markdown(),
-    keymap.of(defaultKeymap.filter((binding) => binding.key !== 'Mod-a')),
+    dropCursor(),
+
+    // Multiple cursors, with VS Code's mouse gestures:
+    // Option-click adds a cursor, Shift-Option-drag selects a column.
+    EditorState.allowMultipleSelections.of(true),
+    EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
+    rectangularSelection({ eventFilter: (event) => event.altKey && event.shiftKey }),
+
+    // Markdown, with raw HTML highlighted and fenced code highlighted in its own
+    // language (each language is loaded the first time it appears). Also gives
+    // list continuation on Enter and "paste a URL over a selection = link".
+    markdown({ codeLanguages: languages }),
+    highlighting(),
+
+    search({ top: true }),
+    highlightSelectionMatches(),
+
+    // Standard editing and movement keys (arrows, word/line moves, deletion...).
+    // Lower precedence than the KeybindingService, which overrides where needed.
+    keymap.of(defaultKeymap),
+
+    editorTheme,
     // Native spelling (macOS system checker; Windows spellchecker elsewhere).
     EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'off' })
   ]

@@ -2,6 +2,10 @@ import type { CommandId } from '@shared/commands/commands'
 import type { Disposable } from '@shared/events/Emitter'
 import type { AstaBridge } from '@shared/ipc/bridge'
 
+/**
+ * A command's implementation. Returning `false` means "nothing to do here" (e.g.
+ * Escape with a single cursor): the key press that triggered it is then passed on.
+ */
 export type CommandHandler = () => unknown
 
 /**
@@ -29,6 +33,22 @@ export class CommandRegistry {
   async execute(id: CommandId): Promise<void> {
     if (this.handlers.has(id)) return this.executeLocal(id)
     await this.bridge.invoke('command:execute', id)
+  }
+
+  /**
+   * For key handlers, which must answer synchronously whether they handled the key.
+   * Returns false only when a local handler explicitly returned false.
+   */
+  tryExecute(id: CommandId): boolean {
+    const handler = this.handlers.get(id)
+    if (!handler) {
+      void this.bridge.invoke('command:execute', id)
+      return true
+    }
+    const result = handler()
+    if (result === false) return false
+    if (result instanceof Promise) result.catch((error) => console.error(`[commands] ${id}`, error))
+    return true
   }
 
   async executeLocal(id: CommandId): Promise<void> {

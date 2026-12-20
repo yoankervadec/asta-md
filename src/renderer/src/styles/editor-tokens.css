@@ -1,0 +1,135 @@
+/*
+ * Syntax colours and fold chevrons. Class names come from editor/highlighting.ts
+ * and are part of the documented editor.css API: rename with care.
+ */
+
+@layer app {
+  :root {
+    --syntax-heading: #1d4ed8;
+    --syntax-mark: #a1a1aa;
+    --syntax-link: #7c3aed;
+    --syntax-code: #b45309;
+    --syntax-quote: #6b7280;
+    --syntax-comment: #6b7280;
+    --syntax-tag: #be123c;
+    --syntax-attribute: #b45309;
+    --syntax-string: #15803d;
+    --syntax-keyword: #7c3aed;
+    --syntax-number: #0e7490;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --syntax-heading: #7aa2f7;
+      --syntax-mark: #6b7280;
+      --syntax-link: #c4a7e7;
+      --syntax-code: #e0af68;
+      --syntax-quote: #9aa0a6;
+      --syntax-comment: #7f8794;
+      --syntax-tag: #f7768e;
+      --syntax-attribute: #e0af68;
+      --syntax-string: #9ece6a;
+      --syntax-keyword: #bb9af7;
+      --syntax-number: #7dcfff;
+    }
+  }
+
+  /* Markdown */
+  .tok-heading {
+    color: var(--syntax-heading);
+    font-weight: 700;
+  }
+  .tok-emphasis {
+    font-style: italic;
+  }
+  .tok-strong {
+    font-weight: 700;
+  }
+  .tok-strikethrough {
+    text-decoration: line-through;
+  }
+  .tok-link,
+  .tok-label {
+    color: var(--syntax-link);
+  }
+  .tok-url {
+    color: var(--syntax-mark);
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+  }
+  .tok-code {
+    color: var(--syntax-code);
+  }
+  .tok-quote {
+    color: var(--syntax-quote);
+    font-style: italic;
+  }
+  .tok-mark,
+  .tok-hr,
+  .tok-escape {
+    color: var(--syntax-mark);
+  }
+  /* A heading's # keeps the heading colour, slightly faded. */
+  .tok-heading.tok-mark,
+  .tok-heading .tok-mark {
+    color: var(--syntax-heading);
+    opacity: 0.55;
+  }
+
+  /* HTML */
+  .tok-tag {
+    color: var(--syntax-tag);
+  }
+  .tok-attribute {
+    color: var(--syntax-attribute);
+  }
+  .tok-attribute-value,
+  .tok-string {
+    color: var(--syntax-string);
+  }
+  .tok-bracket,
+  .tok-punctuation,
+  .tok-operator {
+    color: var(--syntax-mark);
+  }
+
+  /* Code */
+  .tok-comment {
+    color: var(--syntax-comment);
+    font-style: italic;
+  }
+  .tok-keyword,
+  .tok-meta {
+    color: var(--syntax-keyword);
+  }
+  .tok-number,
+  .tok-atom {
+    color: var(--syntax-number);
+  }
+  .tok-function,
+  .tok-type {
+    color: var(--syntax-heading);
+  }
+  .tok-invalid {
+    text-decoration: underline wavy var(--syntax-tag);
+  }
+
+  /* Fold chevrons: visible on hover by default (setting editor.showFoldingControls). */
+  .cm-fold-marker {
+    display: inline-flex;
+    color: var(--muted);
+    transition: opacity 120ms ease;
+  }
+  .cm-fold-marker--folded svg {
+    transform: rotate(-90deg);
+  }
+  [data-folding-controls='mouseover'] .cm-fold-marker--open {
+    opacity: 0;
+  }
+  [data-folding-controls='mouseover'] .cm-gutters:hover .cm-fold-marker--open {
+    opacity: 1;
+  }
+  .cm-fold-marker:hover {
+    color: var(--foreground);
+  }
+}

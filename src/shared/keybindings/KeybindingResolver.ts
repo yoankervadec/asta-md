@@ -2,6 +2,11 @@ import type { CommandId } from '../commands/commands'
 import type { KeybindingRule } from './defaults'
 import { KeySequence, type OperatingSystem } from './KeySequence'
 
+/** The key string a rule uses on the given OS. */
+export function keyForPlatform(rule: KeybindingRule, os: OperatingSystem): string {
+  return os === 'mac' && rule.mac ? rule.mac : rule.key
+}
+
 /**
  * Answers "which keys run this command on this OS?" from a list of rules.
  * Later phases will feed it user rules (appended after the defaults, and able to
@@ -15,7 +20,7 @@ export class KeybindingResolver {
     readonly os: OperatingSystem
   ) {
     for (const rule of rules) {
-      const key = os === 'mac' && rule.mac ? rule.mac : rule.key
+      const key = keyForPlatform(rule, os)
       const list = this.byCommand.get(rule.command) ?? []
       list.push(KeySequence.parse(key))
       this.byCommand.set(rule.command, list)

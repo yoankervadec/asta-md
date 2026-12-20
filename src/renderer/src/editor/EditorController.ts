@@ -1,8 +1,6 @@
-import { redo, selectAll, undo } from '@codemirror/commands'
-import { EditorState, type Extension, type Text } from '@codemirror/state'
+import { EditorState, type Extension, type StateEffect, type Text } from '@codemirror/state'
 import { EditorView, type Command } from '@codemirror/view'
 import { Emitter } from '@shared/events/Emitter'
-import { baseExtensions } from './baseExtensions'
 
 /**
  * Owns the CodeMirror editor. React only gives it a DOM element to live in; the
@@ -16,11 +14,11 @@ export class EditorController {
   private readonly didChangeDocument = new Emitter<Text>()
   readonly onDidChangeDocument = this.didChangeDocument.event
 
-  private state: EditorState
+  private savedState: EditorState
   private view: EditorView | undefined
 
-  constructor(initialText: string, extensions: readonly Extension[] = baseExtensions()) {
-    this.state = EditorState.create({
+  constructor(initialText: string, extensions: readonly Extension[]) {
+    this.savedState = EditorState.create({
       doc: initialText,
       extensions: [
         ...extensions,
@@ -31,18 +29,27 @@ export class EditorController {
     })
   }
 
+  /** The live state (from the view when mounted). */
+  get state(): EditorState {
+    return this.view?.state ?? this.savedState
+  }
+
   get document(): Text {
-    return this.view?.state.doc ?? this.state.doc
+    return this.state.doc
+  }
+
+  get hasFocus(): boolean {
+    return this.view?.hasFocus ?? false
   }
 
   mount(parent: HTMLElement): void {
     if (this.view) this.unmount()
-    this.view = new EditorView({ state: this.state, parent })
+    this.view = new EditorView({ state: this.savedState, parent })
   }
 
   unmount(): void {
     if (!this.view) return
-    this.state = this.view.state
+    this.savedState = this.view.state
     this.view.destroy()
     this.view = undefined
   }
@@ -51,23 +58,17 @@ export class EditorController {
     this.view?.focus()
   }
 
-  /** Runs a CodeMirror command against the editor. Returns false if it did nothing. */
+  /**
+   * Runs a CodeMirror command against the editor. Returns false if it did nothing
+   * (or if the editor is not mounted).
+   */
   run(command: Command): boolean {
-    if (!this.view) return false
-    const handled = command(this.view)
-    this.view.focus()
-    return handled
+    return this.view ? command(this.view) : false
   }
 
-  undo(): boolean {
-    return this.run(undo)
-  }
-
-  redo(): boolean {
-    return this.run(redo)
-  }
-
-  selectAll(): boolean {
-    return this.run(selectAll)
+  /** Applies effects (e.g. compartment reconfigurations), mounted or not. */
+  reconfigure(effects: readonly StateEffect<unknown>[]): void {
+    if (this.view) this.view.dispatch({ effects })
+    else this.savedState = this.savedState.update({ effects }).state
   }
 }

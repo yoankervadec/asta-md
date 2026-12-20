@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { Commands } from '../commands/commands'
-import { KeybindingResolver } from './KeybindingResolver'
+import { Commands, isCommandId } from '../commands/commands'
+import { DEFAULT_KEYBINDINGS } from './defaults'
+import { KeybindingResolver, keyForPlatform } from './KeybindingResolver'
 import { KeyChord, KeySequence } from './KeySequence'
+import { WhenExpression } from './WhenExpression'
 
 describe('KeyChord', () => {
   it('parses modifiers in any order and aliases', () => {
@@ -59,5 +61,26 @@ describe('KeybindingResolver', () => {
     const resolver = new KeybindingResolver(rules, 'windows')
     expect(resolver.allFor(Commands.redo.id).map(String)).toEqual(['ctrl+y', 'ctrl+shift+z'])
     expect(resolver.primaryFor(Commands.undo.id)).toBeUndefined()
+  })
+})
+
+describe('CodeMirror key names', () => {
+  it('converts chords and sequences', () => {
+    expect(KeySequence.parse('cmd+shift+k').toCodeMirror()).toBe('Shift-Meta-k')
+    expect(KeySequence.parse('alt+cmd+up').toCodeMirror()).toBe('Alt-Meta-ArrowUp')
+    expect(KeySequence.parse('shift+f3').toCodeMirror()).toBe('Shift-F3')
+    expect(KeySequence.parse('cmd+k cmd+0').toCodeMirror()).toBe('Meta-k Meta-0')
+  })
+})
+
+describe('DEFAULT_KEYBINDINGS', () => {
+  it('parses on every OS, and every command exists', () => {
+    for (const os of ['mac', 'windows', 'linux'] as const) {
+      for (const rule of DEFAULT_KEYBINDINGS) {
+        expect(() => KeySequence.parse(keyForPlatform(rule, os)).toCodeMirror()).not.toThrow()
+        expect(isCommandId(rule.command)).toBe(true)
+        if (rule.when) expect(() => WhenExpression.parse(rule.when!)).not.toThrow()
+      }
+    }
   })
 })

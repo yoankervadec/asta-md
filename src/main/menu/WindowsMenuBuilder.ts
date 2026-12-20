@@ -10,11 +10,13 @@ export class WindowsMenuBuilder extends MenuBuilder {
           ...this.fileItems(),
           this.separator,
           this.command('openSettingsJson'),
+          this.command('openEditorStylesheet'),
           this.separator,
           { role: 'quit', label: 'Exit' }
         ]
       },
       this.editMenu(),
+      this.selectionMenu(),
       this.viewMenu()
     ]
   }

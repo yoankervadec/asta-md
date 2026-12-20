@@ -9,25 +9,74 @@ export interface KeybindingRule {
   readonly key: string
   readonly mac?: string
   readonly command: CommandId
-  /** Context expression, e.g. "editorTextFocus && !inTable". Evaluated in a later phase. */
+  /** Context expression, e.g. "editorHasSelection && !inTable". See WhenExpression. */
   readonly when?: string
 }
 
 /**
  * Default bindings, matching VS Code on each platform.
+ *
  * When several rules target one command, the first is the one shown in menus.
+ * When several rules use the same key, the LAST one whose `when` matches wins
+ * (VS Code's rule), so user rules appended later override these.
+ *
+ * Plain cursor movement and deletion (arrows, Option/Cmd+arrows, Option+Backspace...)
+ * are not listed: CodeMirror's standard keymap already does what macOS and VS Code do.
  */
 export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
+  // File
   { key: 'ctrl+n', mac: 'cmd+n', command: Commands.newFile.id },
   { key: 'ctrl+o', mac: 'cmd+o', command: Commands.openFile.id },
   { key: 'ctrl+s', mac: 'cmd+s', command: Commands.save.id },
   { key: 'ctrl+shift+s', mac: 'cmd+shift+s', command: Commands.saveAs.id },
   { key: 'ctrl+w', mac: 'cmd+w', command: Commands.closeWindow.id },
 
+  // Edit
   { key: 'ctrl+z', mac: 'cmd+z', command: Commands.undo.id },
   { key: 'ctrl+y', mac: 'cmd+shift+z', command: Commands.redo.id },
+  { key: 'ctrl+shift+z', command: Commands.redo.id },
   { key: 'ctrl+a', mac: 'cmd+a', command: Commands.selectAll.id },
+  { key: 'ctrl+f', mac: 'cmd+f', command: Commands.find.id },
+  { key: 'ctrl+h', mac: 'alt+cmd+f', command: Commands.replace.id },
+  { key: 'f3', mac: 'cmd+g', command: Commands.findNext.id },
+  { key: 'shift+f3', mac: 'cmd+shift+g', command: Commands.findPrevious.id },
 
+  // Lines
+  { key: 'ctrl+shift+k', mac: 'cmd+shift+k', command: Commands.deleteLines.id },
+  { key: 'alt+up', command: Commands.moveLinesUp.id },
+  { key: 'alt+down', command: Commands.moveLinesDown.id },
+  { key: 'shift+alt+up', command: Commands.copyLinesUp.id },
+  { key: 'shift+alt+down', command: Commands.copyLinesDown.id },
+  { key: 'ctrl+enter', mac: 'cmd+enter', command: Commands.insertLineAfter.id },
+  { key: 'ctrl+shift+enter', mac: 'cmd+shift+enter', command: Commands.insertLineBefore.id },
+  { key: 'ctrl+]', mac: 'cmd+]', command: Commands.indentLines.id },
+  { key: 'ctrl+[', mac: 'cmd+[', command: Commands.outdentLines.id },
+  { key: 'tab', command: Commands.tab.id },
+  { key: 'shift+tab', command: Commands.outdent.id },
+  { key: 'ctrl+/', mac: 'cmd+/', command: Commands.commentLine.id },
+
+  // Selection and cursors
+  { key: 'ctrl+l', mac: 'cmd+l', command: Commands.expandLineSelection.id },
+  { key: 'ctrl+d', mac: 'cmd+d', command: Commands.addSelectionToNextFindMatch.id },
+  { key: 'ctrl+shift+l', mac: 'cmd+shift+l', command: Commands.selectHighlights.id },
+  { key: 'ctrl+alt+up', mac: 'alt+cmd+up', command: Commands.insertCursorAbove.id },
+  { key: 'ctrl+alt+down', mac: 'alt+cmd+down', command: Commands.insertCursorBelow.id },
+  {
+    key: 'escape',
+    command: Commands.removeSecondaryCursors.id,
+    when: 'editorHasMultipleSelections'
+  },
+
+  // Folding
+  { key: 'ctrl+shift+[', mac: 'alt+cmd+[', command: Commands.fold.id },
+  { key: 'ctrl+shift+]', mac: 'alt+cmd+]', command: Commands.unfold.id },
+  { key: 'ctrl+k ctrl+0', mac: 'cmd+k cmd+0', command: Commands.foldAll.id },
+  { key: 'ctrl+k ctrl+j', mac: 'cmd+k cmd+j', command: Commands.unfoldAll.id },
+
+  // View
+  { key: 'alt+z', command: Commands.toggleWordWrap.id },
   { key: 'ctrl+shift+i', mac: 'alt+cmd+i', command: Commands.toggleDevTools.id },
+
+  // Preferences
   { key: 'ctrl+,', mac: 'cmd+,', command: Commands.openSettingsJson.id }
 ]

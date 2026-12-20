@@ -15,6 +15,7 @@ import type { TextFileService } from '../documents/TextFileService'
 import { RendererConnection } from '../ipc/RendererConnection'
 import type { Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
+import type { UserStyleService } from '../styles/UserStyleService'
 
 export const MARKDOWN_FILTERS: Electron.FileFilter[] = [
   { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
@@ -26,6 +27,7 @@ export interface DocumentWindowDeps {
   readonly platform: Platform
   readonly files: TextFileService
   readonly settings: SettingsService
+  readonly styles: UserStyleService
 }
 
 export interface DocumentWindowOptions {
@@ -103,7 +105,8 @@ export class DocumentWindow {
       deps.settings.onDidChange((settings) => {
         this.applySettings(settings)
         this.renderer.emit('settings:changed', settings)
-      })
+      }),
+      deps.styles.onDidChange((styles) => this.renderer.emit('styles:changed', styles))
     )
     this.updateRepresentation()
     this.wireWindowEvents()
@@ -143,7 +146,8 @@ export class DocumentWindow {
       os: this.deps.platform.os,
       document: { ...this.info, content: this.initialContent },
       window: this.windowState,
-      settings: this.deps.settings.settings
+      settings: this.deps.settings.settings,
+      styles: this.deps.styles.current
     }
     // Keep the content for a renderer reload during development only.
     if (!is.dev) this.initialContent = ''

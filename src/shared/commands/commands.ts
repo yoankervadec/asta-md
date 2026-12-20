@@ -38,8 +38,89 @@ export const Commands = defineCommands({
   undo: { id: 'undo', title: 'Undo', category: 'Edit' },
   redo: { id: 'redo', title: 'Redo', category: 'Edit' },
   selectAll: { id: 'editor.action.selectAll', title: 'Select All', category: 'Edit' },
+  find: { id: 'actions.find', title: 'Find', category: 'Edit' },
+  replace: { id: 'editor.action.startFindReplaceAction', title: 'Replace', category: 'Edit' },
+  findNext: { id: 'editor.action.nextMatchFindAction', title: 'Find Next', category: 'Edit' },
+  findPrevious: {
+    id: 'editor.action.previousMatchFindAction',
+    title: 'Find Previous',
+    category: 'Edit'
+  },
+
+  // Lines
+  deleteLines: { id: 'editor.action.deleteLines', title: 'Delete Line', category: 'Edit' },
+  moveLinesUp: { id: 'editor.action.moveLinesUpAction', title: 'Move Line Up', category: 'Edit' },
+  moveLinesDown: {
+    id: 'editor.action.moveLinesDownAction',
+    title: 'Move Line Down',
+    category: 'Edit'
+  },
+  copyLinesUp: { id: 'editor.action.copyLinesUpAction', title: 'Copy Line Up', category: 'Edit' },
+  copyLinesDown: {
+    id: 'editor.action.copyLinesDownAction',
+    title: 'Copy Line Down',
+    category: 'Edit'
+  },
+  insertLineAfter: {
+    id: 'editor.action.insertLineAfter',
+    title: 'Insert Line Below',
+    category: 'Edit'
+  },
+  insertLineBefore: {
+    id: 'editor.action.insertLineBefore',
+    title: 'Insert Line Above',
+    category: 'Edit'
+  },
+  indentLines: { id: 'editor.action.indentLines', title: 'Indent Line', category: 'Edit' },
+  outdentLines: { id: 'editor.action.outdentLines', title: 'Outdent Line', category: 'Edit' },
+  tab: { id: 'tab', title: 'Indent or Insert Tab', category: 'Edit' },
+  outdent: { id: 'outdent', title: 'Outdent', category: 'Edit' },
+  commentLine: { id: 'editor.action.commentLine', title: 'Toggle Comment', category: 'Edit' },
+
+  // Selection and cursors
+  expandLineSelection: {
+    id: 'expandLineSelection',
+    title: 'Expand Line Selection',
+    category: 'Selection'
+  },
+  addSelectionToNextFindMatch: {
+    id: 'editor.action.addSelectionToNextFindMatch',
+    title: 'Add Next Occurrence',
+    category: 'Selection'
+  },
+  selectHighlights: {
+    id: 'editor.action.selectHighlights',
+    title: 'Select All Occurrences',
+    category: 'Selection'
+  },
+  insertCursorAbove: {
+    id: 'editor.action.insertCursorAbove',
+    title: 'Add Cursor Above',
+    category: 'Selection'
+  },
+  insertCursorBelow: {
+    id: 'editor.action.insertCursorBelow',
+    title: 'Add Cursor Below',
+    category: 'Selection'
+  },
+  removeSecondaryCursors: {
+    id: 'removeSecondaryCursors',
+    title: 'Remove Secondary Cursors',
+    category: 'Selection'
+  },
+
+  // Folding
+  fold: { id: 'editor.fold', title: 'Fold', category: 'View' },
+  unfold: { id: 'editor.unfold', title: 'Unfold', category: 'View' },
+  foldAll: { id: 'editor.foldAll', title: 'Fold All', category: 'View' },
+  unfoldAll: { id: 'editor.unfoldAll', title: 'Unfold All', category: 'View' },
 
   // View / window
+  toggleWordWrap: {
+    id: 'editor.action.toggleWordWrap',
+    title: 'Word Wrap',
+    category: 'View'
+  },
   toggleAlwaysOnTop: {
     id: 'asta.window.toggleAlwaysOnTop',
     title: 'Always on Top',
@@ -55,6 +136,11 @@ export const Commands = defineCommands({
   openSettingsJson: {
     id: 'workbench.action.openSettingsJson',
     title: 'Settings...',
+    category: 'Preferences'
+  },
+  openEditorStylesheet: {
+    id: 'asta.preferences.openEditorStylesheet',
+    title: 'Editor Stylesheet...',
     category: 'Preferences'
   }
 })

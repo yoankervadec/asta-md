@@ -36,11 +36,19 @@ export interface WindowState {
   readonly alwaysOnTop: boolean
 }
 
+/** User stylesheets, by id. Content is raw CSS. ("preview" joins in the preview phase.) */
+export interface UserStyleSheets {
+  readonly editor: string
+}
+
+export type UserStyleSheetId = keyof UserStyleSheets
+
 export interface InitialWindowState {
   readonly os: OperatingSystem
   readonly document: DocumentInfo & { readonly content: string }
   readonly window: WindowState
   readonly settings: Settings
+  readonly styles: UserStyleSheets
 }
 
 export interface SaveOptions {
@@ -81,6 +89,7 @@ export interface RendererEvents {
   'window:stateChanged': (state: WindowState) => void
   'document:saved': (event: DocumentSavedEvent) => void
   'settings:changed': (settings: Settings) => void
+  'styles:changed': (styles: UserStyleSheets) => void
 }
 
 // ---------------------------------------------------------------------------

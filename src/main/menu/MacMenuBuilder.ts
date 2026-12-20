@@ -7,7 +7,8 @@ export class MacMenuBuilder extends MenuBuilder {
       this.appMenu(),
       { label: 'File', submenu: this.fileItems() },
       this.editMenu(),
-      // Format, Go and the rest will be added here in later phases.
+      this.selectionMenu(),
+      // Format and the rest will be added here in later phases.
       this.viewMenu(),
       { role: 'windowMenu' },
       { role: 'help', submenu: [] }
@@ -31,6 +32,7 @@ export class MacMenuBuilder extends MenuBuilder {
         { role: 'about' },
         this.separator,
         this.command('openSettingsJson'),
+        this.command('openEditorStylesheet'),
         this.separator,
         { role: 'services' },
         this.separator,

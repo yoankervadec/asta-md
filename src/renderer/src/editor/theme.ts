@@ -1,0 +1,101 @@
+import { EditorView } from '@codemirror/view'
+
+/**
+ * Overrides of CodeMirror's built-in look. These have to be a CodeMirror theme (not
+ * plain CSS) to outrank its base styles. Every value is a CSS variable, so users
+ * restyle the editor by setting variables in editor.css, not by fighting selectors.
+ */
+export const editorTheme = EditorView.theme({
+  '&': {
+    height: '100%',
+    backgroundColor: 'var(--background)',
+    color: 'var(--foreground)'
+  },
+  '&.cm-focused': { outline: 'none' },
+
+  '.cm-scroller': {
+    fontFamily: 'var(--editor-font-family)',
+    fontSize: 'var(--editor-font-size)',
+    lineHeight: 'var(--editor-line-height)'
+  },
+  '.cm-content': {
+    padding: '0 0 var(--editor-padding)',
+    caretColor: 'var(--caret)'
+  },
+  '.cm-line': {
+    padding: '0 var(--editor-padding) 0 calc(var(--editor-padding) - var(--fold-gutter-width))'
+  },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--caret)', borderLeftWidth: '2px' },
+  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
+    { backgroundColor: 'var(--selection)' },
+
+  // Fold gutter: no background, no border; chevrons styled in editor-tokens.css.
+  '.cm-gutters': {
+    backgroundColor: 'transparent',
+    border: 'none',
+    color: 'var(--muted)'
+  },
+  '.cm-foldGutter .cm-gutterElement': {
+    width: 'var(--fold-gutter-width)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer'
+  },
+  '.cm-foldPlaceholder': {
+    backgroundColor: 'var(--hover)',
+    border: 'none',
+    color: 'var(--muted)',
+    padding: '0 6px',
+    margin: '0 4px',
+    borderRadius: '4px'
+  },
+
+  // Find / replace bar.
+  '.cm-panels': {
+    backgroundColor: 'var(--background)',
+    color: 'var(--foreground)'
+  },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-search': {
+    fontFamily: 'var(--ui-font)',
+    fontSize: '12px',
+    padding: '6px var(--editor-padding)',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '4px 6px'
+  },
+  '.cm-search br': { flexBasis: '100%', height: 0 },
+  '.cm-textfield': {
+    font: 'inherit',
+    color: 'inherit',
+    backgroundColor: 'var(--hover)',
+    border: '1px solid transparent',
+    borderRadius: '5px',
+    padding: '3px 6px',
+    margin: 0
+  },
+  '.cm-textfield:focus': { outline: 'none', borderColor: 'var(--caret)' },
+  '.cm-button': {
+    font: 'inherit',
+    color: 'inherit',
+    backgroundImage: 'none',
+    backgroundColor: 'transparent',
+    border: '1px solid var(--border)',
+    borderRadius: '5px',
+    padding: '2px 8px',
+    margin: 0
+  },
+  '.cm-button:hover': { backgroundColor: 'var(--hover)' },
+  '.cm-search label': { display: 'inline-flex', alignItems: 'center', gap: '3px' },
+  '.cm-search [name=close]': {
+    fontSize: '16px',
+    color: 'var(--muted)',
+    right: 'calc(var(--editor-padding) - 8px)'
+  },
+
+  '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
+  '.cm-searchMatch-selected': { backgroundColor: 'var(--match-selected)' },
+  '.cm-selectionMatch': { backgroundColor: 'var(--match)' }
+})
