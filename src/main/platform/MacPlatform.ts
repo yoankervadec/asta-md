@@ -38,9 +38,15 @@ export class MacPlatform implements Platform {
   setFloating(window: BrowserWindow, floating: boolean, overFullScreen: boolean): void {
     // 'screen-saver' is the level needed to sit above full-screen apps.
     window.setAlwaysOnTop(floating, overFullScreen ? 'screen-saver' : 'floating')
-    // Note: this call briefly hides the Dock icon while macOS switches the
-    // process type; it only happens when toggling, so it is acceptable.
-    window.setVisibleOnAllWorkspaces(floating && overFullScreen, { visibleOnFullScreen: true })
+    // Floating over full-screen apps needs Asta to be a Dock-less "UI element"
+    // app, which also hides its menu bar: Electron switches the whole app to that
+    // whenever visibleOnFullScreen is true, and back when it is false. So call it
+    // only on a real change, with visibleOnFullScreen following the pin. (Called
+    // with true on every window creation, it used to leave Asta with no menu bar.)
+    const overAllSpaces = floating && overFullScreen
+    if (window.isVisibleOnAllWorkspaces() !== overAllSpaces) {
+      window.setVisibleOnAllWorkspaces(overAllSpaces, { visibleOnFullScreen: overAllSpaces })
+    }
   }
 
   createMenuBuilder(deps: MenuBuilderDeps): MenuBuilder {
