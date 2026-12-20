@@ -252,6 +252,9 @@ export class AstaApp {
       await this.commands.execute(id, { window: document, surface: preview })
     })
     router.handlePreview('preview:didScroll', (preview, scroll) => preview.reportScroll(scroll))
+    router.handlePreview('preview:revealInEditor', (preview, target) =>
+      preview.requestReveal(target)
+    )
   }
 
   private registerCommands(contributions: readonly CommandContribution[]): void {

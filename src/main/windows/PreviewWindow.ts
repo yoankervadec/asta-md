@@ -6,7 +6,8 @@ import type {
   DocumentInfo,
   PreviewEvents,
   PreviewInitialState,
-  PreviewRequests
+  PreviewRequests,
+  SourceTarget
 } from '@shared/ipc/contract'
 import type { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
@@ -50,6 +51,9 @@ export class PreviewWindow implements AppWindow {
   private readonly didScroll = new Emitter<SourceScrollPosition>()
   /** The user scrolled the preview: where it now is, for its document to follow. */
   readonly onDidScroll = this.didScroll.event
+  private readonly didRequestReveal = new Emitter<SourceTarget>()
+  /** The user double-clicked the preview: that place, to show in the editor. */
+  readonly onDidRequestReveal = this.didRequestReveal.event
 
   constructor(
     options: PreviewWindowOptions,
@@ -133,6 +137,11 @@ export class PreviewWindow implements AppWindow {
     this.didScroll.fire(scroll)
   }
 
+  /** The user double-clicked the preview page (reported by the page). */
+  requestReveal(target: SourceTarget): void {
+    this.didRequestReveal.fire(target)
+  }
+
   /** The editor was scrolled: the preview follows (null: it stops following). */
   setScroll(scroll: SourceScrollPosition | null): void {
     this.scroll = scroll
@@ -162,6 +171,7 @@ export class PreviewWindow implements AppWindow {
       this.didClose.fire()
       this.didClose.dispose()
       this.didScroll.dispose()
+      this.didRequestReveal.dispose()
     })
     keepPageInPlace(win.webContents)
   }

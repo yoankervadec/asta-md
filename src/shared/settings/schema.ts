@@ -137,6 +137,13 @@ export const settingsSchema = z.object({
       'Scroll the editor along with the preview when you scroll the preview. Touching the ' +
         'editor (scrolling, clicking, typing) stops it following.'
     ),
+  'markdown.preview.doubleClickToSwitchToEditor': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Double-click in the preview to switch to the editor, with the cursor on what was ' +
+        'clicked.'
+    ),
 
   'workbench.statusBar.visible': z
     .boolean()

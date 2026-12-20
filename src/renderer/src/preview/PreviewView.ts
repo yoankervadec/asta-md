@@ -1,4 +1,4 @@
-import type { DocumentInfo } from '@shared/ipc/contract'
+import type { DocumentInfo, SourceTarget } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
 import { PreviewScroller } from './PreviewScroller'
@@ -68,6 +68,13 @@ export class PreviewView {
       this.titleBar.dataset.edge = String(this.scroller.scrollTop > 0)
     })
     this.trackWindowFocus()
+  }
+
+  /** The user double-clicked the document: the line there, and the word it selected. */
+  onDidDoubleClick(listener: (target: SourceTarget) => void): void {
+    this.content.addEventListener('dblclick', (event) => {
+      listener({ line: this.scrolling.lineAt(event.clientY), ...selectedWord() })
+    })
   }
 
   setDocument(document: DocumentInfo): void {
@@ -162,4 +169,23 @@ function element(tag: string, className: string): HTMLElement {
   const created = document.createElement(tag)
   created.className = className
   return created
+}
+
+/** How much of the text before a double-clicked word is sent along with it. */
+const CONTEXT_LENGTH = 24
+
+/**
+ * The word a double-click selected, and the text just before it in the same
+ * text node, up to the line break: in the source, that text is on the same
+ * line, with no markup in between. Nothing on an image or a blank.
+ */
+function selectedWord(): Pick<SourceTarget, 'text' | 'before'> {
+  const selection = window.getSelection()
+  const word = selection?.toString().trim()
+  if (!selection || !word || selection.rangeCount === 0) return {}
+  const range = selection.getRangeAt(0)
+  if (!(range.startContainer instanceof Text)) return { text: word }
+  const preceding = range.startContainer.data.slice(0, range.startOffset)
+  const before = preceding.slice(preceding.lastIndexOf('\n') + 1).slice(-CONTEXT_LENGTH)
+  return { text: word, before: before || undefined }
 }

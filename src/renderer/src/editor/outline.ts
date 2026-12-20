@@ -1,6 +1,5 @@
-import { ensureSyntaxTree, foldedRanges, syntaxTree, unfoldEffect } from '@codemirror/language'
-import { EditorSelection, type EditorState, type TransactionSpec } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import type { EditorState } from '@codemirror/state'
 
 /*
  * The document's outline: its headings, read from the editor's syntax tree, so
@@ -46,23 +45,6 @@ export function headingAt(headings: readonly OutlineHeading[], pos: number): num
   let found = -1
   for (let i = 0; i < headings.length && headings[i].from <= pos; i++) found = i
   return found
-}
-
-/**
- * Moves the cursor to `pos`, opens any fold that hides it, and scrolls it near
- * the top of the window.
- */
-export function revealPosition(state: EditorState, pos: number): TransactionSpec {
-  const unfold: ReturnType<typeof unfoldEffect.of>[] = []
-  foldedRanges(state).between(0, state.doc.length, (from, to) => {
-    // A fold hides (from, to]: the line it starts on stays visible.
-    if (from < pos && pos <= to) unfold.push(unfoldEffect.of({ from, to }))
-  })
-  return {
-    selection: EditorSelection.cursor(pos),
-    effects: [...unfold, EditorView.scrollIntoView(pos, { y: 'start', yMargin: 48 })],
-    userEvent: 'select'
-  }
 }
 
 /** "## Title ##" -> "Title". */

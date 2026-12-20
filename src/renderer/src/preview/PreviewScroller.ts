@@ -71,6 +71,13 @@ export class PreviewScroller {
     this.scrollTo(glide)
   }
 
+  /** The document line shown at `clientY` (from the top of the window). */
+  lineAt(clientY: number): number {
+    const y = clientY - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop
+    const line = Math.floor(this.scrollMap().lineAt(y))
+    return Math.min(Math.max(line, 0), this.lineCount - 1)
+  }
+
   /**
    * The page was rendered again, from a text of `lineCount` lines. `position`
    * is where the editor stands in that text, when known. A preview that

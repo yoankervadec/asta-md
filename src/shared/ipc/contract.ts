@@ -62,6 +62,16 @@ export interface PreviewText {
   readonly scroll: SourceScrollPosition | null
 }
 
+/** A place in the document's text, picked in its preview. */
+export interface SourceTarget {
+  /** 0-based document line. */
+  readonly line: number
+  /** A word picked there (the double-clicked one), to put the cursor on it. */
+  readonly text?: string
+  /** What comes just before the word on its line, to tell repeats of it apart. */
+  readonly before?: string
+}
+
 export interface WindowState {
   readonly alwaysOnTop: boolean
   /** The document's preview window is open. */
@@ -207,6 +217,8 @@ export interface RendererEvents {
   'components:changed': (components: readonly ComponentSource[]) => void
   /** The user scrolled the document's preview: where it now is, for the editor to follow. */
   'preview:scrolled': (scroll: SourceScrollPosition) => void
+  /** A place picked in the preview (double-click): the editor puts the cursor there. */
+  'editor:reveal': (target: SourceTarget) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -241,6 +253,11 @@ export interface PreviewApi {
    * Passed on to the editor, which follows if its setting says so.
    */
   'preview:didScroll': (scroll: SourceScrollPosition) => void
+  /**
+   * The user double-clicked the preview: show that place in the editor. Main
+   * focuses the document window if its setting says so.
+   */
+  'preview:revealInEditor': (target: SourceTarget) => void
 }
 
 /** Main -> preview, fire and forget. */

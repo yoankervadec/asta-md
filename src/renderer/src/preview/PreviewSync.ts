@@ -3,6 +3,7 @@ import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
 import type { Settings } from '@shared/settings/schema'
 import type { EditorController } from '../editor/EditorController'
 import type { EditorScroller } from '../editor/EditorScroller'
+import { positionOfLine, revealPosition } from '../editor/reveal'
 import type { SettingsStore } from '../settings/SettingsStore'
 import type { WindowStateStore } from '../window/WindowStateStore'
 
@@ -22,6 +23,9 @@ const DELAY_MS = 150
  *   place as the text changes.
  * - The user scrolls the preview (preview:scrolled): the editor follows
  *   (EditorScroller), until the user touches the editor.
+ * - A double-click in the preview (editor:reveal, sent once main has focused
+ *   this window) puts the cursor there. The editor leads from then on: it
+ *   scrolls only if the place is out of view, and the preview follows.
  *
  * Main opens the preview with the text as it is then; the text is sent again as
  * soon as this side learns the preview is open, in case of typing meanwhile.
@@ -52,6 +56,12 @@ export class PreviewSync {
     })
     bridge.on('preview:scrolled', (position) => {
       if (this.open && this.editorFollows) scroller.follow(position)
+    })
+    bridge.on('editor:reveal', ({ line, text, before }) => {
+      scroller.follow(null)
+      const pos = positionOfLine(editor.document, line, text, before)
+      editor.apply(revealPosition(editor.state, pos, 'nearest'))
+      editor.focus()
     })
   }
 

@@ -307,6 +307,11 @@ export class DocumentWindow implements AppWindow {
     this.previewWindow = preview
     preview.pin.onDidChange(() => this.didChangePin.fire(preview))
     preview.onDidScroll((scroll) => this.renderer.emit('preview:scrolled', scroll))
+    preview.onDidRequestReveal((target) => {
+      if (!this.environment.settings['markdown.preview.doubleClickToSwitchToEditor']) return
+      this.focus()
+      this.renderer.emit('editor:reveal', target)
+    })
     preview.onDidClose(() => {
       this.previewWindow = undefined
       this.publishWindowState()

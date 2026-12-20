@@ -1,7 +1,8 @@
 import { Commands } from '@shared/commands/commands'
 import type { CommandBar } from '../commandBar/CommandBar'
 import type { EditorController } from '../editor/EditorController'
-import { documentHeadings, headingAt, revealPosition } from '../editor/outline'
+import { documentHeadings, headingAt } from '../editor/outline'
+import { revealPosition } from '../editor/reveal'
 import type { CommandContribution, CommandRegistry } from './CommandRegistry'
 
 /**
@@ -33,7 +34,7 @@ export class NavigationCommands implements CommandContribution {
     // The document may have changed while the bar was open (another window's edit
     // cannot happen, but a reload from disk can): stay inside it.
     this.editor.apply(
-      revealPosition(this.editor.state, Math.min(from, this.editor.document.length))
+      revealPosition(this.editor.state, Math.min(from, this.editor.document.length), 'top')
     )
   }
 }
