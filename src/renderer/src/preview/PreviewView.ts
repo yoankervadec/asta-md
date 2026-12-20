@@ -1,6 +1,8 @@
 import type { DocumentInfo, SourceTarget } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
+import { isClosingMarker, readOpeningMarker } from '@shared/preview/sourceMarkers'
+import { matchEnds } from '@shared/preview/matchEnds'
 import { CursorMarker } from './CursorMarker'
 import { PreviewScroller } from './PreviewScroller'
 
@@ -30,6 +32,8 @@ export class PreviewView {
   private readonly pinShortcut: string | undefined
   private readonly scroller: HTMLElement
   private readonly content: HTMLElement
+  /** What each top-level node of the content was made from (nodeKey), to compare with an update. */
+  private readonly keys = new WeakMap<Node, string>()
   /** The <style> blocks of the components in use, in the `components` layer. */
   private readonly componentStyles: HTMLStyleElement
   /** Scrolls the document along with the editor. */
@@ -124,11 +128,19 @@ export class PreviewView {
   }
 
   /**
-   * Replaces the document. The scroll position stays where it was; when the
-   * preview follows the editor, `scrolling.rendered` puts it back in place.
+   * Shows the document, as new HTML. The scroll position stays where it was;
+   * when the preview follows the editor, `scrolling.rendered` puts it back in
+   * place.
    *
    * Image sources are resolved against the document's folder first, in a
    * <template>: its content is inert, so nothing loads from the wrong place.
+   *
+   * Only what changed is replaced: the top-level blocks the old and the new
+   * page share at their start and at their end are kept, with only the line
+   * numbers of their markers updated (a line added above shifts them all). A
+   * keystroke then lays out one paragraph again, not the whole page, and
+   * images, open <details> and the text selection in kept blocks stay as
+   * they are.
    */
   show(html: string, styles: readonly string[], resources: DocumentResources): void {
     const css = styles.length > 0 ? `@layer components {\n${styles.join('\n')}\n}` : ''
@@ -139,7 +151,31 @@ export class PreviewView {
     for (const image of template.content.querySelectorAll('img[src]')) {
       image.setAttribute('src', resources.resolve(image.getAttribute('src') ?? ''))
     }
-    this.content.replaceChildren(template.content)
+    this.update(template.content)
+  }
+
+  /** Makes the content's children like `next`'s, keeping the ones that are the same. */
+  private update(next: DocumentFragment): void {
+    const before = [...this.content.childNodes]
+    const after = [...next.childNodes]
+    const afterKeys = after.map(nodeKey)
+    const { prefix, suffix } = matchEnds(
+      before.map((node) => this.keys.get(node) ?? nodeKey(node)),
+      afterKeys
+    )
+    for (let i = 0; i < prefix; i++) copyMarkers(before[i], after[i])
+    for (let i = 1; i <= suffix; i++)
+      copyMarkers(before[before.length - i], after[after.length - i])
+
+    const end = before.length - suffix
+    const anchor = suffix > 0 ? before[end] : null
+    for (let i = prefix; i < end; i++) before[i].remove()
+    const fresh = document.createDocumentFragment()
+    for (let i = prefix; i < after.length - suffix; i++) {
+      this.keys.set(after[i], afterKeys[i])
+      fresh.append(after[i])
+    }
+    this.content.insertBefore(fresh, anchor)
   }
 
   /** Dims the title bar while another window has focus, as the editor does. */
@@ -212,4 +248,36 @@ function selectedWord(): Pick<SourceTarget, 'text' | 'before'> {
   const preceding = range.startContainer.data.slice(0, range.startOffset)
   const before = preceding.slice(preceding.lastIndexOf('\n') + 1).slice(-CONTEXT_LENGTH)
   return { text: word, before: before || undefined }
+}
+
+/** Line markers (sourceMarkers.ts), whose numbers change without the block changing. */
+const MARKERS = /<!--\/?asta-lines[^>]*-->/g
+
+/** What a node shows, line markers aside: equal keys, same node. */
+function nodeKey(node: Node): string {
+  if (node instanceof Element) return node.outerHTML.replace(MARKERS, '')
+  if (node instanceof Comment) {
+    if (readOpeningMarker(node.data)) return '<!--asta-lines-->'
+    if (isClosingMarker(node.data)) return '<!--/asta-lines-->'
+    return `<!--${node.data}-->`
+  }
+  return node.textContent ?? ''
+}
+
+/** Gives a kept node the line numbers of its markers in the new page. */
+function copyMarkers(kept: Node, next: Node): void {
+  if (kept instanceof Comment && next instanceof Comment) {
+    if (kept.data !== next.data) kept.data = next.data
+    return
+  }
+  if (!(kept instanceof Element)) return
+  const keptComments = document.createTreeWalker(kept, NodeFilter.SHOW_COMMENT)
+  const nextComments = document.createTreeWalker(next, NodeFilter.SHOW_COMMENT)
+  for (
+    let a = keptComments.nextNode(), b = nextComments.nextNode();
+    a && b;
+    a = keptComments.nextNode(), b = nextComments.nextNode()
+  ) {
+    if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue
+  }
 }

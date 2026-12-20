@@ -44,9 +44,8 @@ export class CursorMarker {
     this.apply()
   }
 
-  /** The page was rendered again: its elements are new. */
+  /** The page was rendered again: its blocks may be new, or kept with new line numbers. */
   rendered(): void {
-    this.marked = []
     this.apply()
   }
 
