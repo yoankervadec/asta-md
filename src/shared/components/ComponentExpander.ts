@@ -1,9 +1,11 @@
 import { parse as parseYaml } from 'yaml'
 import { splitFrontMatter } from '../markdown/frontMatter'
+import { LineIndex } from '../text/LineIndex'
 import type { ComponentCall } from './ComponentCall'
 import { ComponentCallParser } from './ComponentCallParser'
 import type { ComponentDefinition } from './ComponentDefinition'
 import type { ComponentProblem } from './ComponentProblem'
+import { MappedText, type SourceLines, type TextOrigin } from './MappedText'
 import type { ComponentSet } from './ComponentSet'
 import { Template, type SlotResolver } from './Template'
 
@@ -29,7 +31,11 @@ import { Template, type SlotResolver } from './Template'
 
 /** Renders Markdown (without components) to HTML: the preview's renderer. */
 export interface MarkdownRenderer {
-  render(markdown: string): string
+  /**
+   * `lines` tells which document lines each line of `markdown` comes from, for a
+   * renderer that marks its output with them (the preview, for scroll sync).
+   */
+  render(markdown: string, lines?: SourceLines): string
 }
 
 export interface ExpandedDocument {
@@ -79,6 +85,8 @@ class Expansion {
   private readonly token = `asta${Math.random().toString(36).slice(2, 10)}x`
   private readonly tokenPattern = new RegExp(`(<p>\\s*)?${this.token}(\\d+)x(\\s*</p>)?`, 'g')
   private doc: unknown = {}
+  /** The document's lines, to tell which of them each rendered block comes from. */
+  private lines = new LineIndex('')
 
   constructor(
     private readonly components: ComponentSet,
@@ -89,6 +97,7 @@ class Expansion {
   run(document: string): ExpandedDocument {
     const { yaml, body, bodyFrom } = splitFrontMatter(document)
     this.doc = readDocumentData(yaml)
+    this.lines = new LineIndex(document)
     const html = this.markdownToHtml(body, { stack: [], offset: bodyFrom })
     return { html, styles: [...this.styles.values()].flat(), problems: this.problems }
   }
@@ -96,20 +105,36 @@ class Expansion {
   // Text of each kind, with its calls expanded
 
   private markdownToHtml(markdown: string, context: Context): string {
-    return this.fillFragments(this.renderer.render(this.expandMarkdown(markdown, context)))
+    const expanded = this.expandMarkdown(markdown, context)
+    const html = this.renderer.render(expanded.text, expanded.sourceLines(this.lines))
+    return this.fillFragments(html)
   }
 
-  /** Markdown components inlined, HTML ones replaced by placeholders. */
-  private expandMarkdown(markdown: string, context: Context): string {
+  /**
+   * Markdown components inlined, HTML ones replaced by placeholders. The result
+   * remembers where its pieces come from: the text between calls from the
+   * document (or from the call this text was produced by), each call's output
+   * from the call.
+   */
+  private expandMarkdown(markdown: string, context: Context): MappedText {
     const scan = this.parser.findInMarkdown(markdown)
     this.report(scan.problems, context)
-    return replaceCalls(markdown, scan.calls, (call) => {
+    const result = new MappedText()
+    let last = 0
+    for (const call of scan.calls) {
+      result.append(markdown.slice(last, call.from), originOf(context, last))
       const output = this.expandCall(call, 'markdown', context, markdown)
-      if (output.language === 'html') return this.fragment(output.text)
-      return call.block
-        ? indentContinuation(output.text, lineIndent(markdown, call.from))
-        : output.text
-    })
+      const text =
+        output.language === 'html'
+          ? this.fragment(output.text)
+          : call.block
+            ? indentContinuation(output.text, lineIndent(markdown, call.from))
+            : output.text
+      result.append(text, originOf(context, call.from, call.to))
+      last = call.to
+    }
+    result.append(markdown.slice(last), originOf(context, last))
+    return result
   }
 
   private expandHtml(html: string, context: Context): string {
@@ -160,7 +185,7 @@ class Expansion {
       )
     }
     if (definition.language === 'markdown') {
-      return { text: this.expandMarkdown(rendered.text, inside), language: 'markdown' }
+      return { text: this.expandMarkdown(rendered.text, inside).text, language: 'markdown' }
     }
     return { text: this.expandHtml(rendered.text, inside), language: 'html' }
   }
@@ -241,6 +266,17 @@ class Expansion {
       if (!duplicate) this.problems.push({ ...located, message })
     }
   }
+}
+
+/**
+ * Where text at `from` (to `to`, for a call's output) in a text being expanded
+ * comes from: copied from the document, or produced by the document call the
+ * text itself comes from.
+ */
+function originOf(context: Context, from: number, to?: number): TextOrigin {
+  if (context.site) return { producedFrom: context.site.from, to: context.site.to }
+  if (to === undefined) return { copiedFrom: context.offset + from }
+  return { producedFrom: context.offset + from, to: context.offset + to }
 }
 
 function callError(call: ComponentCall, message: string): ComponentProblem {

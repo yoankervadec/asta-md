@@ -1,6 +1,7 @@
 import { BrowserWindow, nativeTheme, screen } from 'electron'
 import { join } from 'node:path'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
+import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
 import type {
   DocumentInfo,
   PreviewEvents,
@@ -30,7 +31,8 @@ export interface PreviewWindowOptions {
  * with the document.
  *
  * Rendering happens in the preview's page, not here: this class only holds what
- * the page needs (text, stylesheets, components) and passes changes on.
+ * the page needs (text, scroll position, stylesheets, components) and passes
+ * changes on. What it holds is for a page still loading, which missed them.
  */
 export class PreviewWindow implements AppWindow {
   readonly browserWindow: BrowserWindow
@@ -40,6 +42,8 @@ export class PreviewWindow implements AppWindow {
 
   private document: DocumentInfo
   private text: string
+  /** Where the editor is scrolled to, for the preview to follow; null: not followed. */
+  private scroll: SourceScrollPosition | null = null
   private readonly subscriptions: Disposable[] = []
   private readonly didClose = new Emitter<void>()
   readonly onDidClose = this.didClose.event
@@ -92,6 +96,7 @@ export class PreviewWindow implements AppWindow {
       os: this.deps.platform.os,
       document: this.document,
       text: this.text,
+      scroll: this.scroll,
       styles: environment.previewStyles,
       components: environment.components,
       environment: environment.name,
@@ -108,10 +113,22 @@ export class PreviewWindow implements AppWindow {
     this.browserWindow.close()
   }
 
-  setText(text: string): void {
+  /**
+   * New text for the preview. `scroll` is where the editor stands in it, when
+   * known; without it, the preview keeps its own place.
+   */
+  setText(text: string, scroll: SourceScrollPosition | null = null): void {
+    // Not stored when null: whether the preview follows changes only by setScroll.
+    if (scroll && this.scroll) this.scroll = scroll
     if (text === this.text) return
     this.text = text
-    this.page.emit('preview:text', text)
+    this.page.emit('preview:text', text, scroll)
+  }
+
+  /** The editor was scrolled: the preview follows (null: it stops following). */
+  setScroll(scroll: SourceScrollPosition | null): void {
+    this.scroll = scroll
+    this.page.emit('preview:scroll', scroll)
   }
 
   /** The document was saved under another name. */

@@ -7,13 +7,15 @@ import type { PreviewBridge } from '@shared/ipc/bridge'
 import type { PreviewInitialState } from '@shared/ipc/contract'
 import { DocumentResources } from '@shared/preview/DocumentResources'
 import { MarkdownItRenderer } from '@shared/preview/MarkdownItRenderer'
+import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
 import { UserStyleController } from '../settings/UserStyleController'
 import { PreviewView } from './PreviewView'
 
 /**
  * The preview page's composition root, and its whole job: render the document
  * (components expanded, then Markdown to HTML) whenever the text or the
- * components change, and keep the user's preview.css applied.
+ * components change, keep the user's preview.css applied, and follow the
+ * editor's scrolling (PreviewScroller).
  *
  * Rendering happens here, in the preview's own process, so typing in the
  * editor never waits for it.
@@ -21,7 +23,8 @@ import { PreviewView } from './PreviewView'
 export class PreviewPage {
   private readonly view: PreviewView
   private readonly userStyles: UserStyleController
-  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer()
+  /** Marks each block with its lines in the document, for the scroll sync. */
+  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer({ sourceMarkers: true })
   private text: string
   private components: ComponentSet
   /** Where the document's images are: its folder. */
@@ -48,11 +51,13 @@ export class PreviewPage {
     this.view.setEnvironment(initial.environment)
     this.userStyles = new UserStyleController(initial.styles)
     this.render()
+    this.view.scrolling.follow(initial.scroll, false)
 
-    bridge.on('preview:text', (text) => {
+    bridge.on('preview:text', (text, scroll) => {
       this.text = text
-      this.render()
+      this.render(scroll)
     })
+    bridge.on('preview:scroll', (scroll) => this.view.scrolling.follow(scroll))
     bridge.on('preview:components', (sources) => {
       this.components = ComponentSet.fromSources(sources)
       this.render()
@@ -68,10 +73,19 @@ export class PreviewPage {
     bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
   }
 
-  private render(): void {
+  /** `scroll`: where the editor stands in the text, when known. */
+  private render(scroll: SourceScrollPosition | null = null): void {
     // Problems (unknown components...) are already underlined in the editor;
     // here the faulty parts simply render empty.
     const { html, styles } = new ComponentExpander(this.components, this.markdown).expand(this.text)
     this.view.show(html, styles, this.resources)
+    this.view.scrolling.rendered(lineCount(this.text), scroll)
   }
+}
+
+/** As the editor counts them: a text ending with a line break has an empty last line. */
+function lineCount(text: string): number {
+  let count = 1
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) count++
+  return count
 }

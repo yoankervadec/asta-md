@@ -1,6 +1,7 @@
 import type { CommandId } from '../commands/commands'
 import type { ComponentLanguage, ComponentSource } from '../components/ComponentDefinition'
 import type { OperatingSystem } from '../keybindings/KeySequence'
+import type { SourceScrollPosition } from '../preview/ScrollMap'
 import type { Settings } from '../settings/schema'
 
 /**
@@ -49,6 +50,16 @@ export interface RecentFile {
   readonly name: string
   /** Its folder, for display: the home folder shortened to "~". */
   readonly folder: string
+}
+
+/** The document's text for its preview, and where the editor is scrolled to in that text. */
+export interface PreviewText {
+  readonly text: string
+  /**
+   * Null when unknown (the preview does not follow the editor, or the editor is
+   * not shown): the preview keeps its place.
+   */
+  readonly scroll: SourceScrollPosition | null
 }
 
 export interface WindowState {
@@ -146,7 +157,12 @@ export interface MainApi {
    */
   'components:create': (request: NewComponentRequest) => void
   /** The document's text, for its open preview (sent after a short pause in typing). */
-  'preview:setText': (text: string) => void
+  'preview:setText': (update: PreviewText) => void
+  /**
+   * The editor was scrolled: its open preview follows (null: stops following).
+   * Sent at most once a frame while scrolling.
+   */
+  'preview:setScroll': (scroll: SourceScrollPosition | null) => void
   /**
    * Recently opened or saved files that still exist, most recent first, without
    * this window's own document.
@@ -199,6 +215,8 @@ export interface PreviewInitialState {
   readonly document: DocumentInfo
   /** The text to render, as last sent by the editor (front matter included). */
   readonly text: string
+  /** Where the editor is scrolled to, as last sent; null: do not follow it. */
+  readonly scroll: SourceScrollPosition | null
   /** preview.css files: global, then the environment's. */
   readonly styles: UserStyleSheets
   readonly components: readonly ComponentSource[]
@@ -220,7 +238,14 @@ export interface PreviewApi {
 
 /** Main -> preview, fire and forget. */
 export interface PreviewEvents {
-  'preview:text': (text: string) => void
+  /**
+   * The text changed. `scroll` is where the editor stands in the new text, to
+   * keep a preview that follows it in place; null when unknown (main replaced
+   * the text itself, for Open Recent File).
+   */
+  'preview:text': (text: string, scroll: SourceScrollPosition | null) => void
+  /** The editor was scrolled: follow it (null: stop following). */
+  'preview:scroll': (scroll: SourceScrollPosition | null) => void
   /** The document was saved under another name. */
   'preview:document': (document: DocumentInfo) => void
   'preview:styles': (styles: UserStyleSheets) => void

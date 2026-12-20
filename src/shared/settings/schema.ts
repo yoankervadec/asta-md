@@ -123,6 +123,14 @@ export const settingsSchema = z.object({
     .default(true)
     .describe('Let the last line scroll up to the top of the window.'),
 
+  'markdown.preview.scrollPreviewWithEditor': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Scroll the preview along with the editor. Scrolling the preview yourself stops it ' +
+        'following until the editor scrolls again.'
+    ),
+
   'workbench.statusBar.visible': z
     .boolean()
     .default(true)

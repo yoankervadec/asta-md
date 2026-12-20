@@ -1,6 +1,7 @@
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
+import { PreviewScroller } from './PreviewScroller'
 
 /** What the title bar's pin button shows, and what a click on it does. */
 export interface PinButtonOptions {
@@ -30,6 +31,8 @@ export class PreviewView {
   private readonly content: HTMLElement
   /** The <style> blocks of the components in use, in the `components` layer. */
   private readonly componentStyles: HTMLStyleElement
+  /** Scrolls the document along with the editor. */
+  readonly scrolling: PreviewScroller
 
   constructor(
     root: HTMLElement,
@@ -54,6 +57,7 @@ export class PreviewView {
     this.scroller.append(this.content)
     this.frame.append(this.titleBar, this.scroller)
     root.append(this.frame)
+    this.scrolling = new PreviewScroller(this.scroller, this.content)
 
     this.componentStyles = document.createElement('style')
     this.componentStyles.dataset.componentStyles = ''
@@ -89,8 +93,8 @@ export class PreviewView {
   }
 
   /**
-   * Replaces the document. The scroll position stays where it was, so the part
-   * being read stays in view while the user types elsewhere.
+   * Replaces the document. The scroll position stays where it was; when the
+   * preview follows the editor, `scrolling.rendered` puts it back in place.
    *
    * Image sources are resolved against the document's folder first, in a
    * <template>: its content is inert, so nothing loads from the wrong place.

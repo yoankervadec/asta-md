@@ -19,6 +19,7 @@ import { ComponentAssist } from '../editor/ComponentAssist'
 import { EditorController } from '../editor/EditorController'
 import { EditorLanguage } from '../editor/EditorLanguage'
 import { EditorOptions } from '../editor/EditorOptions'
+import { EditorScrollPosition } from '../editor/EditorScrollPosition'
 import { EditorStatus } from '../editor/EditorStatus'
 import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
@@ -53,6 +54,8 @@ export class Workbench {
   readonly language: EditorLanguage
   readonly editor: EditorController
   readonly editorStatus: EditorStatus
+  /** Where the editor is scrolled to in the text, for the preview to follow. */
+  readonly editorScroll = new EditorScrollPosition()
   readonly document: DocumentSession
   readonly environment: DocumentEnvironment
   readonly formatter: DocumentFormatter
@@ -96,6 +99,7 @@ export class Workbench {
       this.language.extension(),
       this.editorOptions.extension(),
       this.editorStatus.extension(),
+      this.editorScroll.extension(),
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
@@ -108,7 +112,13 @@ export class Workbench {
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
     this.appearance = new AppearanceController(this.settings, this.environment)
     this.formatter = new DocumentFormatter(this.editor)
-    this.previewSync = new PreviewSync(bridge, this.editor, this.window)
+    this.previewSync = new PreviewSync(
+      bridge,
+      this.editor,
+      this.editorScroll,
+      this.window,
+      this.settings
+    )
     this.commandBar = new CommandBar(this.commands, this.editor, this.keybindingResolver)
     this.shortcutSheet = new ShortcutSheet(this.editor, this.keybindingResolver)
     this.document.addSaveParticipant(() => {
@@ -154,6 +164,7 @@ export class Workbench {
     this.editorStatus.reset(this.editor.state)
     this.document.reset(document)
     this.environment.reset()
+    this.previewSync.documentReplaced()
   }
 
   private foldFrontMatterIfWanted(): void {
