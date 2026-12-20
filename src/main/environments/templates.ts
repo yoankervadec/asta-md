@@ -13,6 +13,8 @@ export function environmentSettingsTemplate(name: string): string {
 // or, for a whole folder and its subfolders, with a .asta.json file in it:
 //
 //   { "env": "${name}" }
+//
+// ("Set Folder Environment..." in the command bar writes that file for you.)
 {
   // "editor.fontSize": 16,
   // "editor.maxWidth": 72

@@ -174,6 +174,11 @@ export const Commands = defineCommands({
     title: 'Change Environment...',
     category: 'Environment'
   },
+  setFolderEnvironment: {
+    id: 'asta.environment.setFolderDefault',
+    title: 'Set Folder Environment...',
+    category: 'Environment'
+  },
   openEnvironmentSettings: {
     id: 'asta.environment.openSettings',
     title: 'Open Environment Settings',

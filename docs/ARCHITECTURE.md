@@ -25,7 +25,7 @@ src/
     files/         WatchedTextFile (user files created from a template, reloaded live)
     environments/  EnvironmentService (the environments folder), Environment (one of
                    them), WindowEnvironment (which one a window uses, effective
-                   settings and styles), findFolderEnvironment (.asta.json lookup)
+                   settings and styles), folderEnvironment (.asta.json lookup and writing)
     settings/      SettingsService (settings.json)
     styles/        UserStyleService (editor.css), templates
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
@@ -216,7 +216,9 @@ settings and stylesheet (and, later, components). Each one is a folder:
 **Which environment a document uses.** `env: lecture` in its front matter; otherwise
 the nearest `.asta.json` (`{ "env": "lecture" }`) in its folder or a parent folder,
 as with `.editorconfig`. A nearer `.asta.json` without `env` opts out of a parent's
-default. A name with no folder shows struck through in the status bar and changes
+default. "Set Folder Environment..." writes the document's own folder's `.asta.json`
+(keeping other keys and comments); clearing it removes `env`, then the file once empty,
+or leaves `{}` when a parent folder has a default to opt out of. A name with no folder shows struck through in the status bar and changes
 nothing until the environment is created.
 
 **Who decides.** Main does: `WindowEnvironment` (one per window) reads the front matter

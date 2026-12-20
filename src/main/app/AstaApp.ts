@@ -1,7 +1,8 @@
 import { BrowserWindow, Menu, app } from 'electron'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { Commands } from '@shared/commands/commands'
+import { isValidEnvironmentName } from '@shared/environments/environments'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import { CommandService, type CommandContribution } from '../commands/CommandService'
@@ -11,6 +12,7 @@ import { WindowCommands } from '../commands/WindowCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
 import { TextFileService } from '../documents/TextFileService'
 import { EnvironmentService } from '../environments/EnvironmentService'
+import { setFolderEnvironment } from '../environments/folderEnvironment'
 import { IpcRouter } from '../ipc/IpcRouter'
 import { createPlatform } from '../platform/createPlatform'
 import { SettingsService } from '../settings/SettingsService'
@@ -126,6 +128,15 @@ export class AstaApp {
     router.handle('environment:create', async (_window, name) => {
       await this.environments.create(name)
       // Windows already naming it were showing it as missing.
+      await Promise.all(this.windows.all().map((w) => w.environment.refresh()))
+    })
+    router.handle('environment:setFolderDefault', async (window, name) => {
+      if (!window.path) throw new Error('Save the document before setting its folder default.')
+      if (name !== null && !isValidEnvironmentName(name)) {
+        throw new Error(`Invalid environment name: ${name}`)
+      }
+      await setFolderEnvironment(dirname(window.path), name)
+      // Every window in that folder or below may follow the new default.
       await Promise.all(this.windows.all().map((w) => w.environment.refresh()))
     })
     router.handle('command:execute', (window, id) => this.commands.execute(id, { window }))

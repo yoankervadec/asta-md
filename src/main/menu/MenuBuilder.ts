@@ -77,6 +77,7 @@ export abstract class MenuBuilder {
       label: 'Environment',
       submenu: [
         this.command('changeEnvironment'),
+        this.command('setFolderEnvironment'),
         this.separator,
         this.command('openEnvironmentSettings'),
         this.command('openEnvironmentStylesheet'),

@@ -7,7 +7,7 @@ import type { SettingsService } from '../settings/SettingsService'
 import type { UserStyleService } from '../styles/UserStyleService'
 import type { Environment } from './Environment'
 import type { EnvironmentService } from './EnvironmentService'
-import { findFolderEnvironment } from './findFolderEnvironment'
+import { findFolderEnvironment } from './folderEnvironment'
 
 export interface WindowEnvironmentDeps {
   readonly environments: EnvironmentService

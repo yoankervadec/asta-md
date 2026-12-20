@@ -99,7 +99,7 @@ export class Workbench {
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter),
       new ViewCommands(this.commandBar, this.layout),
-      new EnvironmentCommands(this.environment, this.commandBar)
+      new EnvironmentCommands(this.environment, this.document, this.commandBar)
     ])
 
     // Requests from the main process.

@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EnvironmentService } from './EnvironmentService'
-import { findFolderEnvironment } from './findFolderEnvironment'
+import { findFolderEnvironment, setFolderEnvironment } from './folderEnvironment'
 
 let root: string
 
@@ -33,6 +33,61 @@ describe('findFolderEnvironment', () => {
   it('returns null when no folder has one', async () => {
     // tmpdir's parents are not expected to hold a .asta.json.
     expect(await findFolderEnvironment(join(root, 'a.md'))).toBeNull()
+  })
+})
+
+describe('setFolderEnvironment', () => {
+  const config = (...parts: string[]): string => join(root, ...parts, '.asta.json')
+  const exists = (path: string): Promise<boolean> =>
+    readFile(path).then(
+      () => true,
+      () => false
+    )
+
+  it('creates the file, then updates it keeping other keys and comments', async () => {
+    await setFolderEnvironment(root, 'lecture')
+    expect(await readFile(config(), 'utf8')).toBe('{\n  "env": "lecture"\n}\n')
+
+    await writeFile(config(), '// course notes\n{\n  "env": "lecture",\n  "other": 1\n}\n')
+    await setFolderEnvironment(root, 'journal')
+    expect(await readFile(config(), 'utf8')).toBe(
+      '// course notes\n{\n  "env": "journal",\n  "other": 1\n}\n'
+    )
+    expect(await findFolderEnvironment(join(root, 'a.md'))).toBe('journal')
+  })
+
+  it('removes the key, and the file once empty', async () => {
+    await writeFile(config(), '{ "env": "lecture", "other": 1 }')
+    await setFolderEnvironment(root, null)
+    expect(JSON.parse(await readFile(config(), 'utf8'))).toEqual({ other: 1 })
+
+    await writeFile(config(), '{ "env": "lecture" }')
+    await setFolderEnvironment(root, null)
+    expect(await exists(config())).toBe(false)
+    await setFolderEnvironment(root, null) // no file, nothing to do
+    expect(await exists(config())).toBe(false)
+  })
+
+  it('opts out of a parent default with an empty object', async () => {
+    await mkdir(join(root, 'drafts'))
+    await writeFile(config(), '{ "env": "lecture" }')
+    await setFolderEnvironment(join(root, 'drafts'), null)
+    expect(await readFile(config('drafts'), 'utf8')).toBe('{}\n')
+    expect(await findFolderEnvironment(join(root, 'drafts', 'a.md'))).toBeNull()
+
+    await setFolderEnvironment(join(root, 'drafts'), 'journal')
+    await setFolderEnvironment(join(root, 'drafts'), null)
+    expect((await readFile(config('drafts'), 'utf8')).replace(/\s/g, '')).toBe('{}')
+  })
+
+  it('treats an empty file as {} and refuses one that is not an object', async () => {
+    await writeFile(config(), '')
+    await setFolderEnvironment(root, 'lecture')
+    expect(await findFolderEnvironment(join(root, 'a.md'))).toBe('lecture')
+
+    await writeFile(config(), '["lecture"]')
+    await expect(setFolderEnvironment(root, 'journal')).rejects.toThrow(/not a JSON object/)
+    expect(await readFile(config(), 'utf8')).toBe('["lecture"]')
   })
 })
 

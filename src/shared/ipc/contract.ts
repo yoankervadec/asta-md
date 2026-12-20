@@ -99,6 +99,11 @@ export interface MainApi {
   'environment:list': () => string[]
   /** Creates an environment's folder and files (does nothing if it exists). */
   'environment:create': (name: string) => void
+  /**
+   * Sets (null: removes) the default environment of the document's folder, in
+   * its `.asta.json`. The document must have been saved.
+   */
+  'environment:setFolderDefault': (name: string | null) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }

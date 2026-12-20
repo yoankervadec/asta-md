@@ -44,6 +44,14 @@ export class DocumentEnvironment extends Store<EnvironmentInfo> {
   }
 
   /**
+   * Sets (null: removes) the default environment of the document's folder. Main
+   * writes `.asta.json` and sends the new environment back if it changed.
+   */
+  setFolderDefault(name: string | null): Promise<void> {
+    return this.bridge.invoke('environment:setFolderDefault', name)
+  }
+
+  /**
    * Sets (or, with null, removes) `env:` in the front matter, as one undoable
    * edit, and applies it right away.
    */
