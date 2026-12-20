@@ -15,7 +15,8 @@ import { PreviewView } from './PreviewView'
  * The preview page's composition root, and its whole job: render the document
  * (components expanded, then Markdown to HTML) whenever the text or the
  * components change, keep the user's preview.css applied, and follow the
- * editor's scrolling (PreviewScroller).
+ * editor's scrolling (PreviewScroller), and mark the block that holds the
+ * editor's cursor (CursorMarker).
  *
  * Rendering happens here, in the preview's own process, so typing in the
  * editor never waits for it.
@@ -50,13 +51,16 @@ export class PreviewPage {
     this.resources = new DocumentResources(initial.document.filePath)
     this.view.setEnvironment(initial.environment)
     this.userStyles = new UserStyleController(initial.styles)
+    this.view.cursor.show(initial.cursor)
     this.render()
     this.view.scrolling.follow(initial.scroll, false)
 
-    bridge.on('preview:text', (text, scroll) => {
+    bridge.on('preview:text', (text, scroll, cursor) => {
       this.text = text
+      this.view.cursor.show(cursor)
       this.render(scroll)
     })
+    bridge.on('preview:cursor', (line) => this.view.cursor.show(line))
     bridge.on('preview:scroll', (scroll) => this.view.scrolling.follow(scroll))
     this.view.scrolling.onDidScroll((scroll) => void bridge.invoke('preview:didScroll', scroll))
     this.view.onDidDoubleClick((target) => void bridge.invoke('preview:revealInEditor', target))
@@ -81,6 +85,7 @@ export class PreviewPage {
     // here the faulty parts simply render empty.
     const { html, styles } = new ComponentExpander(this.components, this.markdown).expand(this.text)
     this.view.show(html, styles, this.resources)
+    this.view.cursor.rendered()
     this.view.scrolling.rendered(lineCount(this.text), scroll)
   }
 }

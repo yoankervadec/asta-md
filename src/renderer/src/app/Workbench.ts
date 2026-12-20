@@ -117,6 +117,7 @@ export class Workbench {
       bridge,
       this.editor,
       this.editorScroller,
+      this.editorStatus,
       this.window,
       this.settings
     )

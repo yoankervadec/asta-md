@@ -137,6 +137,13 @@ export const settingsSchema = z.object({
       'Scroll the editor along with the preview when you scroll the preview. Touching the ' +
         'editor (scrolling, clicking, typing) stops it following.'
     ),
+  'markdown.preview.markEditorSelection': z
+    .boolean()
+    .default(true)
+    .describe(
+      "Mark the block that holds the editor's cursor in the preview (a bar in its margin, " +
+        'styled by .asta-cursor-block in preview.css).'
+    ),
   'markdown.preview.doubleClickToSwitchToEditor': z
     .boolean()
     .default(true)

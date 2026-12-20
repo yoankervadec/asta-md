@@ -60,6 +60,8 @@ export interface PreviewText {
    * not shown): the preview keeps its place.
    */
   readonly scroll: SourceScrollPosition | null
+  /** The cursor's line in the new text, for the preview to mark (null: mark nothing). */
+  readonly cursor: number | null
 }
 
 /** A place in the document's text, picked in its preview. */
@@ -174,6 +176,12 @@ export interface MainApi {
    */
   'preview:setScroll': (scroll: SourceScrollPosition | null) => void
   /**
+   * The cursor moved to another line (0-based): its open preview marks the block
+   * there. Null: mark nothing. Sent with the text instead while an update of it is
+   * pending, so the line always refers to the text the preview shows.
+   */
+  'preview:setCursor': (line: number | null) => void
+  /**
    * Recently opened or saved files that still exist, most recent first, without
    * this window's own document.
    */
@@ -231,6 +239,8 @@ export interface PreviewInitialState {
   readonly text: string
   /** Where the editor is scrolled to, as last sent; null: do not follow it. */
   readonly scroll: SourceScrollPosition | null
+  /** The editor's cursor line, to mark; null: mark nothing. */
+  readonly cursor: number | null
   /** preview.css files: global, then the environment's. */
   readonly styles: UserStyleSheets
   readonly components: readonly ComponentSource[]
@@ -265,9 +275,11 @@ export interface PreviewEvents {
   /**
    * The text changed. `scroll` is where the editor stands in the new text, to
    * keep a preview that follows it in place; null when unknown (main replaced
-   * the text itself, for Open Recent File).
+   * the text itself, for Open Recent File). `cursor`: the line to mark in it.
    */
-  'preview:text': (text: string, scroll: SourceScrollPosition | null) => void
+  'preview:text': (text: string, scroll: SourceScrollPosition | null, cursor: number | null) => void
+  /** The editor's cursor moved to another line: mark the block there (null: nothing). */
+  'preview:cursor': (line: number | null) => void
   /** The editor was scrolled: follow it (null: stop following). */
   'preview:scroll': (scroll: SourceScrollPosition | null) => void
   /** The document was saved under another name. */

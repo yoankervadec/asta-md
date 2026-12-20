@@ -1,6 +1,7 @@
 import type { DocumentInfo, SourceTarget } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
+import { CursorMarker } from './CursorMarker'
 import { PreviewScroller } from './PreviewScroller'
 
 /** What the title bar's pin button shows, and what a click on it does. */
@@ -33,6 +34,8 @@ export class PreviewView {
   private readonly componentStyles: HTMLStyleElement
   /** Scrolls the document along with the editor. */
   readonly scrolling: PreviewScroller
+  /** Marks the block that holds the editor's cursor. */
+  readonly cursor: CursorMarker
 
   constructor(
     root: HTMLElement,
@@ -58,6 +61,7 @@ export class PreviewView {
     this.frame.append(this.titleBar, this.scroller)
     root.append(this.frame)
     this.scrolling = new PreviewScroller(this.scroller, this.content)
+    this.cursor = new CursorMarker(this.content, this.scroller)
 
     this.componentStyles = document.createElement('style')
     this.componentStyles.dataset.componentStyles = ''

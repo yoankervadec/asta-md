@@ -1,7 +1,7 @@
 import { Emitter } from '@shared/events/Emitter'
 import { ScrollMap, type SourceBlock, type SourceScrollPosition } from '@shared/preview/ScrollMap'
-import { isClosingMarker, readOpeningMarker } from '@shared/preview/sourceMarkers'
 import { ScrollGlide } from '../base/ScrollGlide'
+import { blockExtent, markedBlocks } from './markedBlocks'
 
 /** Keys that scroll the page: pressing one means the user scrolls the preview. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
@@ -138,28 +138,16 @@ export class PreviewScroller {
 }
 
 /**
- * The marked blocks of the page (sourceMarkers.ts), with where each one is,
- * from the top of the scrolled content. A block is everything between its two
- * markers, usually one element: its extent is the union of what lies there.
- * Markers that raw HTML split apart (an opening tag in one block, the closing
- * one in another) are not siblings: those blocks are left out.
+ * The marked blocks of the page, with where each one is, from the top of the
+ * scrolled content. A block is everything between its two markers, usually
+ * one element: its extent is the union of what lies there.
  */
 function measureBlocks(content: HTMLElement, scroller: HTMLElement): SourceBlock[] {
   const origin = scroller.getBoundingClientRect().top - scroller.scrollTop
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_COMMENT)
-  const open: { readonly marker: Comment; readonly from: number; readonly to: number }[] = []
   const blocks: SourceBlock[] = []
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const comment = node as Comment
-    const lines = readOpeningMarker(comment.data)
-    if (lines) {
-      open.push({ marker: comment, ...lines })
-      continue
-    }
-    if (!isClosingMarker(comment.data)) continue
-    const block = open.pop()
-    const extent = block && extentBetween(block.marker, comment)
-    if (!block || !extent) continue
+  for (const block of markedBlocks(content)) {
+    const extent = blockExtent(block)
+    if (!extent) continue
     blocks.push({
       from: block.from,
       to: block.to,
@@ -168,30 +156,4 @@ function measureBlocks(content: HTMLElement, scroller: HTMLElement): SourceBlock
     })
   }
   return blocks
-}
-
-const textRange = document.createRange()
-
-/**
- * The vertical extent, on screen, of the nodes between two sibling markers.
- * Elements give their box; text, the box of its lines (a Range over the text
- * node's own content: a Range placed between siblings would have to count them,
- * which makes measuring a long page slow). Nothing visible: undefined.
- */
-function extentBetween(start: Comment, end: Comment): { top: number; bottom: number } | undefined {
-  if (start.parentNode !== end.parentNode) return undefined
-  let top = Infinity
-  let bottom = -Infinity
-  for (let node = start.nextSibling; node && node !== end; node = node.nextSibling) {
-    let rect: DOMRect
-    if (node instanceof Element) rect = node.getBoundingClientRect()
-    else if (node instanceof Text && node.data.trim()) {
-      textRange.selectNodeContents(node)
-      rect = textRange.getBoundingClientRect()
-    } else continue
-    if (rect.width === 0 && rect.height === 0) continue
-    top = Math.min(top, rect.top)
-    bottom = Math.max(bottom, rect.bottom)
-  }
-  return top <= bottom ? { top, bottom } : undefined
 }

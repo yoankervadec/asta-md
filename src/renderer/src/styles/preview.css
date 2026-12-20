@@ -24,6 +24,7 @@
     --preview-quote: var(--muted);
     --preview-rule: var(--border);
     --preview-code-background: rgb(0 0 0 / 4.5%);
+    --preview-cursor-bar: color-mix(in srgb, var(--accent) 60%, transparent);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -44,6 +45,8 @@
   }
 
   .preview-window__scroller {
+    /* For the cursor bar, placed in it. */
+    position: relative;
     flex: 1;
     overflow: auto;
   }
@@ -96,6 +99,25 @@
 
   .preview-content :is(p, ul, ol, blockquote, pre, table, dl) {
     margin: 0 0 1em;
+  }
+
+  /*
+   * Beside the block that holds the editor's cursor (CursorMarker.ts), in the
+   * left margin. Hide it with .asta-cursor-bar { display: none } in preview.css,
+   * or turn markdown.preview.markEditorSelection off.
+   */
+  .asta-cursor-bar {
+    position: absolute;
+    /* `left` is the document's left edge, set by CursorMarker. */
+    margin-left: calc(var(--preview-padding) / 2 - 1px);
+    width: 2px;
+    border-radius: 1px;
+    background: var(--preview-cursor-bar);
+    pointer-events: none;
+  }
+
+  .asta-cursor-bar[hidden] {
+    display: none;
   }
 
   .preview-content :is(ul, ol) {

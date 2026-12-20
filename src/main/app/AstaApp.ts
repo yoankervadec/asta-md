@@ -242,10 +242,11 @@ export class AstaApp {
     router.handle('command:execute', (window, id) =>
       this.commands.execute(id, { window, surface: window })
     )
-    router.handle('preview:setText', (window, { text, scroll }) =>
-      window.preview?.setText(text, scroll)
+    router.handle('preview:setText', (window, { text, scroll, cursor }) =>
+      window.preview?.setText(text, scroll, cursor)
     )
     router.handle('preview:setScroll', (window, scroll) => window.preview?.setScroll(scroll))
+    router.handle('preview:setCursor', (window, line) => window.preview?.setCursor(line))
     router.handlePreview('preview:getInitialState', (preview) => preview.initialState)
     router.handlePreview('preview:executeCommand', async (preview, id) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document

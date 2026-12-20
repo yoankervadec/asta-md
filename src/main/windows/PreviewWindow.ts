@@ -45,6 +45,8 @@ export class PreviewWindow implements AppWindow {
   private text: string
   /** Where the editor is scrolled to, for the preview to follow; null: not followed. */
   private scroll: SourceScrollPosition | null = null
+  /** The editor's cursor line, for the preview to mark; null: nothing marked. */
+  private cursor: number | null = null
   private readonly subscriptions: Disposable[] = []
   private readonly didClose = new Emitter<void>()
   readonly onDidClose = this.didClose.event
@@ -104,6 +106,7 @@ export class PreviewWindow implements AppWindow {
       document: this.document,
       text: this.text,
       scroll: this.scroll,
+      cursor: this.cursor,
       styles: environment.previewStyles,
       components: environment.components,
       environment: environment.name,
@@ -122,14 +125,27 @@ export class PreviewWindow implements AppWindow {
 
   /**
    * New text for the preview. `scroll` is where the editor stands in it, when
-   * known; without it, the preview keeps its own place.
+   * known; without it, the preview keeps its own place. `cursor`: the line to
+   * mark in it; left out, the mark stays on the same line.
    */
-  setText(text: string, scroll: SourceScrollPosition | null = null): void {
+  setText(
+    text: string,
+    scroll: SourceScrollPosition | null = null,
+    cursor: number | null = this.cursor
+  ): void {
     // Not stored when null: whether the preview follows changes only by setScroll.
     if (scroll && this.scroll) this.scroll = scroll
-    if (text === this.text) return
+    if (text === this.text) return this.setCursor(cursor)
     this.text = text
-    this.page.emit('preview:text', text, scroll)
+    this.cursor = cursor
+    this.page.emit('preview:text', text, scroll, cursor)
+  }
+
+  /** The editor's cursor moved to another line (null: mark nothing). */
+  setCursor(line: number | null): void {
+    if (line === this.cursor) return
+    this.cursor = line
+    this.page.emit('preview:cursor', line)
   }
 
   /** The user scrolled the preview page (reported by the page). */
