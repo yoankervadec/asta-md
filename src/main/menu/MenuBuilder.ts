@@ -159,6 +159,7 @@ export abstract class MenuBuilder {
         this.command('toggleTypewriterMode'),
         this.command('toggleFocusMode'),
         this.command('toggleStatusBar'),
+        this.command('showWordCount'),
         {
           label: 'Folding',
           submenu: [

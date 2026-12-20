@@ -2,6 +2,7 @@ import { Commands } from '@shared/commands/commands'
 import type { EnvironmentInfo } from '@shared/ipc/contract'
 import { useWorkbench } from '../../app/WorkbenchContext'
 import { useStore } from '../../base/Store'
+import { describeCount } from '../../editor/wordCount'
 import { CommandBarView } from './CommandBarView'
 
 function environmentTooltip({ name, source, exists }: EnvironmentInfo): string {
@@ -93,7 +94,11 @@ export function StatusBar(): React.JSX.Element {
         <span className="status-bar__item">
           Ln {status.line}, Col {status.column}
         </span>
-        <span className="status-bar__item">{plural(status.words, 'word')}</span>
+        <span className="status-bar__item" title={describeCount(status.selection ?? status)}>
+          {status.selection
+            ? `${status.selection.words.toLocaleString()} of ${plural(status.words, 'word')}`
+            : plural(status.words, 'word')}
+        </span>
       </div>
     </footer>
   )

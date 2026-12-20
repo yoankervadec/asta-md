@@ -1,6 +1,7 @@
 import type { EditorState, Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { Store } from '../base/Store'
+import { countProse, type ProseCount } from './wordCount'
 
 export interface EditorStatusState {
   /** 1-based line and column of the main cursor. */
@@ -9,21 +10,21 @@ export interface EditorStatusState {
   readonly cursors: number
   /** Characters selected, across all selections. */
   readonly selectedChars: number
+  /** Words of prose in the document (wordCount.ts), and its characters. */
   readonly words: number
+  readonly characters: number
+  /** The same for the selected text; null with nothing selected. */
+  readonly selection: ProseCount | null
   /** Text is scrolled under the title bar. */
   readonly scrolledFromTop: boolean
   /** Text continues under the status bar. */
   readonly moreBelow: boolean
 }
 
-const WORD = /[\p{L}\p{N}]+(?:['\u2019-][\p{L}\p{N}]+)*/gu
-
-export function countWords(text: string): number {
-  return text.match(WORD)?.length ?? 0
-}
-
 /** How long typing must pause before the word count is refreshed. */
 const WORD_COUNT_DELAY = 300
+/** How long a selection must stay before its words are counted (dragging changes it often). */
+const SELECTION_COUNT_DELAY = 100
 
 /**
  * What the status bar and title bar show about the editor: cursor position,
@@ -31,15 +32,18 @@ const WORD_COUNT_DELAY = 300
  */
 export class EditorStatus extends Store<EditorStatusState> {
   private wordTimer: ReturnType<typeof setTimeout> | undefined
+  private selectionTimer: ReturnType<typeof setTimeout> | undefined
 
-  /** The editor starts with the cursor at the top of `initialText`. */
-  constructor(initialText: string) {
+  /** Counts nothing until `reset` gives it the editor's first state. */
+  constructor() {
     super({
       line: 1,
       column: 1,
       cursors: 1,
       selectedChars: 0,
-      words: countWords(initialText),
+      words: 0,
+      characters: 0,
+      selection: null,
       scrolledFromTop: false,
       moreBelow: false
     })
@@ -51,6 +55,7 @@ export class EditorStatus extends Store<EditorStatusState> {
       EditorView.updateListener.of((update) => {
         if (update.selectionSet || update.docChanged) {
           this.update(EditorStatus.cursorState(update.state))
+          this.scheduleSelectionCount(update.state)
         }
         if (update.docChanged) this.scheduleWordCount(update.state)
         if (update.geometryChanged) this.readScroll(update.view)
@@ -64,12 +69,16 @@ export class EditorStatus extends Store<EditorStatusState> {
     ]
   }
 
-  /** Another document replaced the editor's: everything is read again from it. */
+  /** The editor's first state, or another document's: everything is read again from it. */
   reset(state: EditorState): void {
     clearTimeout(this.wordTimer)
+    clearTimeout(this.selectionTimer)
+    const { words, characters } = countProse(state)
     this.update({
       ...EditorStatus.cursorState(state),
-      words: countWords(state.doc.toString()),
+      words,
+      characters,
+      selection: null,
       scrolledFromTop: false
     })
   }
@@ -89,10 +98,27 @@ export class EditorStatus extends Store<EditorStatusState> {
 
   private scheduleWordCount(state: EditorState): void {
     clearTimeout(this.wordTimer)
-    this.wordTimer = setTimeout(
-      () => this.update({ words: countWords(state.doc.toString()) }),
-      WORD_COUNT_DELAY
-    )
+    this.wordTimer = setTimeout(() => this.update(countProse(state)), WORD_COUNT_DELAY)
+  }
+
+  /** The selection's words, once it settles; none at once when nothing is selected. */
+  private scheduleSelectionCount(state: EditorState): void {
+    clearTimeout(this.selectionTimer)
+    const ranges = state.selection.ranges.filter((range) => !range.empty)
+    if (ranges.length === 0) {
+      if (this.current.selection) this.update({ selection: null })
+      return
+    }
+    this.selectionTimer = setTimeout(() => {
+      let words = 0
+      let characters = 0
+      for (const range of ranges) {
+        const count = countProse(state, range.from, range.to)
+        words += count.words
+        characters += count.characters
+      }
+      this.update({ selection: { words, characters } })
+    }, SELECTION_COUNT_DELAY)
   }
 
   private readScroll(view: EditorView): void {

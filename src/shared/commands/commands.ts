@@ -244,6 +244,11 @@ export const Commands = defineCommands({
     title: 'Full Width',
     category: 'Window'
   },
+  showWordCount: {
+    id: 'asta.view.showWordCount',
+    title: 'Word Count',
+    category: 'View'
+  },
   toggleStatusBar: {
     id: 'workbench.action.toggleStatusbarVisibility',
     title: 'Status Bar',

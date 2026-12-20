@@ -28,6 +28,7 @@ import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
+import { Notice } from '../notice/Notice'
 import { KeybindingService } from '../keybindings/KeybindingService'
 import { PreviewSync } from '../preview/PreviewSync'
 import { AppearanceController } from '../settings/AppearanceController'
@@ -70,6 +71,8 @@ export class Workbench {
   readonly layout: WorkbenchLayout
   readonly commandBar: CommandBar
   readonly shortcutSheet: ShortcutSheet
+  /** Short messages that go away by themselves. */
+  readonly notice = new Notice()
   readonly appearance: AppearanceController
   readonly userStyles: UserStyleController
   readonly previewSync: PreviewSync
@@ -98,7 +101,7 @@ export class Workbench {
     )
     this.keybindingResolver = new KeybindingResolver(DEFAULT_KEYBINDINGS, this.os)
     this.editorOptions = new EditorOptions(this.settings)
-    this.editorStatus = new EditorStatus(initial.document.content)
+    this.editorStatus = new EditorStatus()
     this.links = new LinkFollower(bridge, this.os)
     this.images = new ImagePaster(bridge)
     // Components and images are for Markdown documents only.
@@ -121,6 +124,7 @@ export class Workbench {
     this.links.attach(this.editor)
     this.images.attach(this.editor)
     this.foldFrontMatterIfWanted()
+    this.editorStatus.reset(this.editor.state)
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     // Save As under another extension changes the language.
     this.document.subscribe(() => this.language.setPath(this.document.current.filePath))
@@ -149,7 +153,13 @@ export class Workbench {
       new EditorCommands(this.editor, this.editorOptions),
       new FormatCommands(this.formatter, this.language),
       new NavigationCommands(this.editor, this.commandBar, this.links),
-      new ViewCommands(this.commandBar, this.layout, this.shortcutSheet),
+      new ViewCommands(
+        this.commandBar,
+        this.layout,
+        this.shortcutSheet,
+        this.editorStatus,
+        this.notice
+      ),
       new RecentFileCommands(bridge, this.commandBar),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),
       new ComponentCommands(

@@ -484,6 +484,26 @@
     color: var(--muted);
   }
 
+  /* ---------------------------------------------------------------- Notice */
+
+  /* Bottom right, above the status bar's place, whether it is shown or not. */
+  .notice {
+    position: fixed;
+    right: calc(12px * var(--ui-scale));
+    bottom: calc(36px * var(--ui-scale));
+    z-index: 15;
+    max-width: calc(100% - 24px * var(--ui-scale));
+    padding: calc(7px * var(--ui-scale)) calc(12px * var(--ui-scale));
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: calc(8px * var(--ui-scale));
+    box-shadow: var(--shadow);
+    color: var(--foreground);
+    font-size: calc(12.5px * var(--ui-scale));
+    cursor: default;
+    animation: command-bar-in 140ms ease-out;
+  }
+
   /* -------------------------------------------------------- Shortcut sheet */
 
   /* Covers the window below the title bar (which stays draggable). */
