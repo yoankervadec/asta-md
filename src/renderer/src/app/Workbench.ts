@@ -15,6 +15,7 @@ import { baseExtensions } from '../editor/baseExtensions'
 import { EditorController } from '../editor/EditorController'
 import { EditorOptions } from '../editor/EditorOptions'
 import { EditorStatus } from '../editor/EditorStatus'
+import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
@@ -79,6 +80,10 @@ export class Workbench {
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
+    if (this.settings.current['editor.foldFrontMatter']) {
+      const fold = foldFrontMatter(this.editor.state)
+      if (fold) this.editor.apply(fold)
+    }
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
     this.appearance = new AppearanceController(this.settings, this.environment)

@@ -4,6 +4,7 @@ import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches, search } from '@codemirror/search'
 import { EditorState, type Extension } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, rectangularSelection } from '@codemirror/view'
+import { frontMatterSyntax } from './frontMatter'
 import { highlighting } from './highlighting'
 import { editorTheme } from './theme'
 
@@ -27,7 +28,12 @@ export function baseExtensions(): Extension[] {
     // highlighted and fenced code highlighted in its own language (each language
     // is loaded the first time it appears). Also gives list continuation on Enter
     // and "paste a URL over a selection = link".
-    markdown({ base: markdownLanguage, codeLanguages: languages }),
+    // The front matter at the top is read as YAML (frontMatter.ts).
+    markdown({
+      base: markdownLanguage,
+      codeLanguages: languages,
+      extensions: frontMatterSyntax
+    }),
     highlighting(),
 
     search({ top: true }),

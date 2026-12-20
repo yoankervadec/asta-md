@@ -56,6 +56,10 @@ export const settingsSchema = z.object({
     .enum(['mouseover', 'always', 'never'])
     .default('mouseover')
     .describe('When to show the fold chevrons next to headings.'),
+  'editor.foldFrontMatter': z
+    .boolean()
+    .default(true)
+    .describe('Fold the front matter (the "---" block at the top) when a document opens.'),
   'editor.formatOnSave': z
     .boolean()
     .default(true)
