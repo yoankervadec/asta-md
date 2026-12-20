@@ -13,18 +13,24 @@ src/
                    each line is), format/ (MarkdownFormatter and its passes),
                    table/ (MarkdownTable model, TableEditor for Tab/Enter editing),
                    list/ (ListEditor: Tab/Shift+Tab nest and unnest list items)
-    text/          TextDiff (text -> minimal edits), displayWidth
+    text/          TextDiff (text -> minimal edits), displayWidth, LineIndex (offset -> line)
+    languages/     documentLanguage: a document's language (Markdown, JSON, CSS) from its
+                   file name
     components/    Custom components: ComponentDefinition (one file), ComponentSet (what
                    a document can use), ComponentCallParser, Template, ComponentExpander,
-                   ComponentDocument (whole-document checks, completion context)
+                   ComponentDocument (whole-document checks, completion context),
+                   MappedText (expanded text that knows its document lines)
     preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
-                   (where a document's images are)
+                   (where a document's images are), ScrollMap (scroll sync: a line ->
+                   a height in the page), sourceMarkers (the line markers in its HTML)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
     windows/       DocumentWindow (one per file), PreviewWindow (owned by one), AppWindow
-                   (either), WindowManager, pages (loading a page), windowLayout (where
-                   windows go)
+                   (either), WindowPin (each window's own pin), WindowManager,
+                   WindowSession (reopening the last session), WindowArranger (moving
+                   windows: presets, side by side), pages (loading a page),
+                   windowLayout (where windows go: pure geometry)
     commands/      CommandService + command contributions (File, Window, Settings)
     menu/          MenuBuilder (abstract) + Mac / Windows subclasses; ContextMenus (the
                    right-click menu) and ContextMenuBuilder, likewise per OS
@@ -37,6 +43,8 @@ src/
                    settings and styles), folderEnvironment (.asta.json lookup and writing)
     components/    ComponentFolder (a components/ folder, read and reloaded live)
     settings/      SettingsService (settings.json)
+    state/         AppStateStore (state.json: what the app remembers, not settings),
+                   RecentFiles
     styles/        UserStyleService (editor.css, preview.css), templates
     protocols/     DocumentResourceProtocol (serves images from disk to the preview)
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
@@ -52,12 +60,17 @@ src/
                    folding, currentLine, EditorOptions (runtime options), EditorStatus
                    (cursor, words, scroll: feeds the bars), custom editing commands,
                    tableCommands (finds the table at the cursor, applies TableEditor),
-                   listCommands (same for lists and ListEditor), markdownSyntax
+                   listCommands (same for lists and ListEditor), markdownSyntax,
+                   EditorLanguage (the document's language, in a Compartment),
+                   EditorScrollPosition (where the editor is scrolled to, as a line)
+    shortcuts/     ShortcutCatalog (every shortcut, by category, filtered),
+                   ShortcutSheet (the Keyboard Shortcuts overlay)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
     components/    ComponentStore (the ComponentSet this document can use)
-    preview/       PreviewSync (editor side: sends the text while a preview is open);
-                   PreviewPage (the preview page's composition root), PreviewView
+    preview/       PreviewSync (editor side: sends the text and the scroll position while
+                   a preview is open); PreviewPage (the preview page's composition root),
+                   PreviewView, PreviewScroller (follows the editor's scrolling)
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
@@ -160,7 +173,7 @@ shortcut. Give the descriptor `palette: false` if it only makes sense from a key
 
 Add a rule to `shared/keybindings/defaults.ts`. To limit it, give it a `when` clause
 using context keys (`editorHasSelection`, `editorHasMultipleSelections`,
-`editorTextFocus`). New context key: `contextKeys.register('name', () => value)` in the
+`editorTextFocus`, `editorLangId`). New context key: `contextKeys.register('name', () => value)` in the
 renderer, usually from the feature that owns the state.
 
 ### Add an editor command
@@ -362,8 +375,9 @@ The logic that decides things is pure and tested in `shared/components/Component
 `baseExtensions`, before the KeybindingService's keymap, so that while a menu is open
 its keys (Enter, arrows, Escape) take precedence.
 
-In the preview, `PreviewPage` runs the expander with `MarkdownItRenderer` on every
-update, and puts the components' `<style>` blocks in the `components` cascade layer.
+In the preview, `PreviewPage` runs the expander with `MarkdownItRenderer` (line
+markers on, for the scroll sync: see Preview) on every update, and puts the
+components' `<style>` blocks in the `components` cascade layer.
 
 ## Preview
 
@@ -408,8 +422,90 @@ from the wrong place first. Web images (`https:` and `http:`) and `data:` URLs l
 as they are. A document never saved has no folder: its relative images load once it
 is saved.
 
-**Not yet:** scrolling does not follow the editor; an image changed on disk may
-keep its old look until the preview is reopened (the page caches it).
+**Scroll sync.** The preview follows the editor's scrolling, through places in
+the text rather than pixels (setting `markdown.preview.scrollPreviewWithEditor`).
+
+- **Which lines each block shows.** `MarkdownItRenderer({ sourceMarkers: true })`
+  surrounds each block that has a markdown-it line map with HTML comments
+  (`<!--asta-lines 4-6-->` ... `<!--/asta-lines-->`, `sourceMarkers.ts`).
+  Comments, because they can wrap what has no single element (raw HTML, a
+  component's output) and CSS ignores them. The lines are document lines: the
+  expander builds its text as a `MappedText`, whose pieces are either copied
+  from the document (line for line) or produced by a call (all its lines map to
+  the call's lines), and hands the renderer its `SourceLines`. The front matter
+  offset comes for free; the children of an HTML component, rendered on their
+  own, map to their own lines; an HTML component's placeholder paragraph has
+  markers that end up around the component's output once it is put back.
+- **Where the editor is.** `EditorScrollPosition` reads a fractional line (2.5:
+  halfway down the third line, which matters for long wrapped paragraphs) at an
+  anchor that slides from the top of the viewport (scrolled to the top) to its
+  bottom (scrolled to the end), plus where that anchor is (`viewportFraction`).
+  It fires in CodeMirror's measure phase, at most once a frame, and only when
+  the scroll offset or the editor's size changed: Chromium sends scroll events
+  while typing too.
+- **Messages.** `PreviewSync` sends `preview:setScroll` when the editor
+  scrolls ("follow me"), and the position with each text (`preview:setText`),
+  which only keeps a following preview in place. `PreviewWindow` keeps the last
+  of each for a page still loading.
+- **The preview.** `PreviewScroller` measures the marked blocks once per layout
+  (an element's box, not a Range between siblings: those count their siblings,
+  which is quadratic on a long page) into a `ScrollMap`: each block's first
+  line at its top, the line after its last at its bottom, lines in between in
+  proportion, line 0 at the top of the page; out-of-order blocks (columns) are
+  dropped so heights only grow. It puts the editor's line at the same place in
+  its own viewport. An editor scroll glides there (exponential easing, 40 ms
+  time constant, which absorbs positions arriving unevenly); a new text, an
+  image loading or a resize puts it back at once, before paint. Scrolling the
+  preview yourself (wheel, scroll keys, a click) stops it following until the
+  editor scrolls again.
+
+**Not yet:** an image changed on disk may keep its old look until the preview is
+reopened (the page caches it). Each text update re-renders the whole page (about
+70 ms for 3,600 lines, mostly parsing and layout); a DOM diff would cut that.
+
+## Windows
+
+**Pins.** Each window has its own `WindowPin` (pinned state, opacities,
+`platform.setFloating`): a document and its preview are pinned apart. A preview
+opens unpinned and is not saved in the session. Its title bar button runs the
+command through `preview:executeCommand`, which main runs with the preview as
+`surface`; the menu checkmark follows the focused window.
+
+**Moving.** Window presets (Window > Move & Resize: Left Third, Right Third, Full
+Height, Full Width) act on the focused window, document or preview. They are in
+the menu so they also work from the preview, which has no KeybindingService.
+`presetBounds` (`windowLayout.ts`) computes them; `WindowArranger` leaves full
+screen first and moves through `platform.moveWindow`. Keys:
+`ctrl+alt+arrows` on macOS (Rectangle uses them by default too),
+`ctrl+alt+shift+arrows` on Windows, where `ctrl+alt+up/down` add cursors.
+
+**No animation.** `setBounds` never animated; `unmaximize()` before a move did
+(macOS's zoom animation, and a window filling its screen counts as maximized).
+`platform.moveWindow` calls `setBounds(bounds, false)` without it on macOS, and
+Cmd+K V opens a new preview directly in its half rather than moving it there.
+What still animates: leaving full screen (macOS, cannot be skipped) and a new
+window opening (no Electron API to turn it off).
+
+**Not yet:** on Windows, closing the last window quits the app with no window
+left to remember, so the last session does not come back there (to do with the
+Windows port).
+
+## Editor details
+
+- **Auto-closing brackets** (`editor.autoClosingBrackets`): `()`, `[]`, `{}` and
+  backticks, not quotes, which fight with apostrophes in prose.
+- **Context menu.** `ContextMenuBuilder` (per OS) builds it from
+  `webContents.on('context-menu')`. Passing the frame to `menu.popup` makes macOS
+  add Writing Tools by itself, working on the selection. Spelling suggestions:
+  `params.dictionarySuggestions` is always empty on macOS (Electron 44 and 45),
+  so main asks the page (`spelling:suggestions`, answered by the preload with
+  `webFrame.getWordSuggestions`).
+- **JSON and CSS documents.** The language comes from the file extension
+  (`languageForPath`, shared with main: no preview outside Markdown). The context
+  key `editorLangId` turns Markdown-only features off elsewhere. JSON uses the
+  classic JSON mode (`@codemirror/legacy-modes`), because `@lezer/json` reads
+  comments, which `settings.json` allows, as errors; that mode has no syntax
+  tree, so JSON has no folding. CSS (`@codemirror/lang-css`) has both.
 
 ## User stylesheets
 
@@ -429,6 +525,46 @@ variables, so users restyle them by setting variables. Token classes (`tok-headi
 `~/Library/Application Support/asta-md/`). It is created on first launch, accepts
 comments, and changes apply as soon as it is saved. Open it with ⌘, (it opens in Asta
 itself). An invalid value falls back to its default and is reported in the terminal.
+
+The app writes to it too, one key at a time (`SettingsService.setValue`), keeping the
+rest of the file and its comments; a file with a syntax error is never written.
+Font size commands do this when only one document window is open. With several, they
+set a per-window value instead (`WindowEnvironment.setWindowOverride`), the layer on
+top of global and environment settings. It lasts until the window closes, or until
+the same key changes in a settings file.
+
+## What the app remembers
+
+`state.json`, next to `settings.json`, holds what the app remembers that is not a
+setting: the user never edits it, so it is not watched. `AppStateStore` reads it at
+launch, writes it after a short pause, and once more, synchronously, as the app
+quits. It is typed with zod field by field, so a field that cannot be read starts
+empty without losing the others.
+
+- **The Open dialog** starts in the folder of the document in front, else in the
+  folder of the last file picked in it.
+- **Recent files** (`RecentFiles`): every file opened or saved, most recent first,
+  50 at most. The OS is told too (Dock menu, File > Open Recent). Files that are
+  gone are dropped when the list is read, or when opening one fails.
+- **The last session** (`WindowSession`): when a quit starts, before any window
+  closes, each saved document's window is recorded (file, normal bounds, pin), the
+  front one last. The quit time is recorded once the quit can no longer be
+  cancelled. At launch, if it is less than `window.restoreWindowsWithin` minutes
+  old, those windows reopen, moved back onto a screen if theirs is gone
+  (`fitOnScreen`). Files opened from Finder at launch open too, in front. A crash
+  records no quit time, so nothing is restored after one.
+
+**Open Recent File (Cmd+P).** The command bar lists the recent files (without
+the window's own). Choosing one replaces the window's document
+(`WindowManager.openInWindow`), unless it is open in another window, which comes
+to the front instead. `DocumentWindow.replaceDocument` offers to save changes (the
+close prompt), takes the new path, gives `WindowEnvironment` the new front matter
+and folder, and sends `document:replaced` after the environment's own events. The
+renderer (`Workbench.replaceDocument`) gives CodeMirror a new `EditorState` (no
+undo history carries over), applies the editor options again (a new state's
+compartments start as they were created), and resets the session, status and
+environment. An open preview follows. The window keeps its place, size, pin and
+its own font size.
 
 ## Tests
 
