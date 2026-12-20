@@ -101,6 +101,19 @@ first, the features of the second.
 Design with the unfinished items in mind: components will need one model shared by
 the editor and the preview, and spelling and grammar will need a per-document language.
 
+Limits of the native spell checker, which our own checker (needed for grammar anyway)
+will remove:
+
+- It follows one system language (en_CA here: "summarise" is flagged).
+- An edit made by CodeMirror rather than typed (Backspace, Delete, commands) loses
+  the underlines in the rest of that text node, usually the rest of the line.
+  CodeMirror rewrites the whole node (`TextTile.sync` sets `nodeValue`), and
+  Chromium drops the spelling marks of replaced text. They come back when the words
+  are typed again. Patching CodeMirror to write only the changed characters was
+  considered and left out.
+- On macOS, Electron gives no suggestions with the misspelled word; the context menu
+  asks the page's `webFrame.getWordSuggestions` instead.
+
 ## Principles
 
 - **Composition roots.** `AstaApp` (main) and `Workbench` (renderer) create every
