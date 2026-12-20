@@ -1,43 +1,60 @@
-appId: com.electron.app
-productName: asta-md
+appId: md.asta.app # the same id as APP_ID in src/main/app/AstaApp.ts
+productName: Asta
+copyright: Copyright (c) Yoan Kervadec
 directories:
   buildResources: build
+# Only what the app runs: the built code, its icon, package.json. electron-builder
+# adds the production dependencies itself.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - out/**/*
+  - resources/**/*
+  - package.json
 asarUnpack:
   - resources/**
+# Markdown files list Asta under Open With, in Finder and in Explorer. "Alternate"
+# on macOS: Asta does not take over as the default app unless the user picks it.
+fileAssociations:
+  - ext: [md, markdown, mdown, mkd]
+    name: Markdown Document
+    role: Editor
+    rank: Alternate
 win:
-  executableName: asta-md
+  executableName: Asta
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: asta-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
-  entitlementsInherit: build/entitlements.mac.plist
-  extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
-  notarize: false
-dmg:
-  artifactName: ${name}-${version}.${ext}
-linux:
+  artifactName: asta-${version}-mac.${ext}
+  category: public.app-category.productivity
+  # One download for Apple silicon and Intel Macs.
   target:
-    - AppImage
-    - snap
-    - deb
-  maintainer: electronjs.org
-  category: Utility
-appImage:
-  artifactName: ${name}-${version}.${ext}
+    - target: dmg
+      arch: universal
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Asked by macOS the first time Asta reads a file in one of these folders without
+  # the user having picked it (a file reopened, an image next to a document).
+  extendInfo:
+    - NSDocumentsFolderUsageDescription: Asta opens and saves the documents you choose, and the images they show.
+    - NSDownloadsFolderUsageDescription: Asta opens and saves the documents you choose, and the images they show.
+    - NSDesktopFolderUsageDescription: Asta opens and saves the documents you choose, and the images they show.
+  # Needs APPLE_KEYCHAIN_PROFILE (see docs/BUILDING.md); without it the build is
+  # signed but not notarized. scripts/build-mac.sh sets it.
+  notarize: true
+dmg:
+  artifactName: asta-${version}-mac.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+# Electron's fuses, flipped in the binary before signing. The signed app cannot be
+# run as Node (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect) with its permissions,
+# and loads only its own app.asar, checked against the hash in the signed app.
+# grantFileProtocolExtraPrivileges stays on: the windows load their pages from
+# file:// (src/main/windows/pages.ts).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true

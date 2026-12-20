@@ -1,34 +1,33 @@
-# asta-md
+# Asta
 
-An Electron application with React and TypeScript
+A bare, keyboard-driven Markdown editor for taking notes, for macOS. It sits between
+TextEdit and the VS Code editor: a blank window, with every feature reached through a
+command.
 
-## Recommended IDE Setup
+## Development
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
-
-## Project Setup
-
-### Install
+Needs Node.js.
 
 ```bash
-$ npm install
+npm install
+npm run dev
 ```
 
-### Development
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Runs the app with hot reload                    |
+| `npm test`          | Unit tests (Vitest)                             |
+| `npm run lint`      | ESLint                                          |
+| `npm run typecheck` | TypeScript, main process and renderer           |
+| `npm run build:mac` | A local macOS build in `dist/`, not notarized   |
+| `npm run dist:mac`  | A signed, notarized universal `.dmg` in `dist/` |
+| `npm run icons`     | The app icons, from `resources/icon.svg`        |
 
-```bash
-$ npm run dev
-```
+More in `docs/`:
 
-### Build
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organized, goals and roadmap
+- [BUILDING.md](docs/BUILDING.md): building, signing and notarizing the app
 
-```bash
-# For windows
-$ npm run build:win
+## License
 
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
-```
+[MIT](LICENSE)
