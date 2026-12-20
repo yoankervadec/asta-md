@@ -1,5 +1,6 @@
 import type { DocumentInfo } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import type { DocumentResources } from '@shared/preview/DocumentResources'
 
 /**
  * The preview window's page, as DOM: a title bar (draggable, with the document's
@@ -63,11 +64,20 @@ export class PreviewView {
   /**
    * Replaces the document. The scroll position stays where it was, so the part
    * being read stays in view while the user types elsewhere.
+   *
+   * Image sources are resolved against the document's folder first, in a
+   * <template>: its content is inert, so nothing loads from the wrong place.
    */
-  show(html: string, styles: readonly string[]): void {
+  show(html: string, styles: readonly string[], resources: DocumentResources): void {
     const css = styles.length > 0 ? `@layer components {\n${styles.join('\n')}\n}` : ''
     if (this.componentStyles.textContent !== css) this.componentStyles.textContent = css
-    this.content.innerHTML = html
+
+    const template = document.createElement('template')
+    template.innerHTML = html
+    for (const image of template.content.querySelectorAll('img[src]')) {
+      image.setAttribute('src', resources.resolve(image.getAttribute('src') ?? ''))
+    }
+    this.content.replaceChildren(template.content)
   }
 
   /** Dims the title bar while another window has focus, as the editor does. */

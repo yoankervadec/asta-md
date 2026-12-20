@@ -41,6 +41,11 @@ describe('MarkdownItRenderer', () => {
   it('renders tables', () => {
     expect(markdown.render('| a |\n| - |\n| 1 |')).toContain('<td>1</td>')
   })
+
+  it('keeps images on disk, as file: URLs, but not script URLs', () => {
+    expect(markdown.render('![a](file:///tmp/a.png)')).toContain('<img src="file:///tmp/a.png"')
+    expect(markdown.render('[x](javascript:alert(1))')).not.toContain('href')
+  })
 })
 
 describe('the preview pipeline (ComponentExpander + markdown-it)', () => {

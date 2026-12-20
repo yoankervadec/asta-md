@@ -6,11 +6,12 @@
     <!--
       The document's own HTML is shown as is, so this page must run no script but
       its own: no inline scripts, no event handler attributes, nothing remote.
-      Images may come from the web. https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+      Images may come from the web, and from disk through asta-resource: (see
+      DocumentResources). https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http: asta-resource:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
   </head>
 

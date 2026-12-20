@@ -20,6 +20,13 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     typographer: false
   })
 
+  constructor() {
+    // markdown-it drops links to file: URLs by default; images on disk are part of
+    // a note, and the page resolves them (DocumentResources). Script URLs stay out.
+    const validateLink = this.markdownIt.validateLink.bind(this.markdownIt)
+    this.markdownIt.validateLink = (url) => /^file:/i.test(url.trim()) || validateLink(url)
+  }
+
   render(markdown: string): string {
     return this.markdownIt.render(markdown)
   }

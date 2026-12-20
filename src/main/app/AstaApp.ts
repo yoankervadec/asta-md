@@ -19,6 +19,7 @@ import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
 import { IpcRouter } from '../ipc/IpcRouter'
 import { createPlatform } from '../platform/createPlatform'
+import { DocumentResourceProtocol } from '../protocols/DocumentResourceProtocol'
 import { SettingsService } from '../settings/SettingsService'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
@@ -74,6 +75,8 @@ export class AstaApp {
       if (this.ready && this.windows.count === 0) this.windows.createUntitled()
     })
 
+    // Schemes must be declared before 'ready'.
+    DocumentResourceProtocol.registerScheme()
     void app.whenReady().then(() => this.onReady())
   }
 
@@ -81,6 +84,7 @@ export class AstaApp {
     electronApp.setAppUserModelId(APP_ID)
     // F12 toggles DevTools in development; Cmd/Ctrl+R reload is disabled in production.
     app.on('browser-window-created', (_event, window) => optimizer.watchWindowShortcuts(window))
+    DocumentResourceProtocol.handle()
 
     const userData = app.getPath('userData')
     this.settings = new SettingsService(join(userData, 'settings.json'))

@@ -16,7 +16,8 @@ src/
     components/    Custom components: ComponentDefinition (one file), ComponentSet (what
                    a document can use), ComponentCallParser, Template, ComponentExpander,
                    ComponentDocument (whole-document checks, completion context)
-    preview/       MarkdownItRenderer (the preview's MarkdownRenderer)
+    preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
+                   (where a document's images are)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
@@ -35,6 +36,7 @@ src/
     components/    ComponentFolder (a components/ folder, read and reloaded live)
     settings/      SettingsService (settings.json)
     styles/        UserStyleService (editor.css, preview.css), templates
+    protocols/     DocumentResourceProtocol (serves images from disk to the preview)
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
   renderer/   The pages: the editor window (CodeMirror and React, entry main.tsx) and
               the preview window (plain DOM, entry preview/main.ts)
@@ -377,10 +379,21 @@ not forwarded from the preview, because they would act on the editor out of sigh
 
 **Safety.** The document's raw HTML is shown as is, so the page's
 Content-Security-Policy allows no script but the page's own (no inline scripts, no
-event handler attributes). Web links open in the browser.
+event handler attributes). Web links open in the browser. Images may come from the
+web and, through `asta-resource:`, from disk; nothing but images is served from disk.
 
-**Not yet:** relative images (`![](figure.png)`) do not load, because the page is not
-served from the document's folder; scrolling does not follow the editor.
+**Images.** The page comes from the bundle (or the dev server), not from the
+document's folder, so before the HTML goes in, `PreviewView` resolves each
+`<img src>` with `DocumentResources`: relative paths (`figure.png`, `../img/a.png`),
+absolute paths and `file:` URLs become `asta-resource://local/<path>` URLs, which
+`DocumentResourceProtocol` (main) serves from disk, images only, by extension. The
+rewriting happens in a `<template>`, whose content is inert, so nothing is fetched
+from the wrong place first. Web images (`https:` and `http:`) and `data:` URLs load
+as they are. A document never saved has no folder: its relative images load once it
+is saved.
+
+**Not yet:** scrolling does not follow the editor; an image changed on disk may
+keep its old look until the preview is reopened (the page caches it).
 
 ## User stylesheets
 
