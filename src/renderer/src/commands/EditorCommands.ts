@@ -27,6 +27,7 @@ import {
 } from '../editor/editingCommands'
 import type { EditorController } from '../editor/EditorController'
 import type { EditorOptions } from '../editor/EditorOptions'
+import { listIndent, listOutdent } from '../editor/listCommands'
 import { tableNewRow, tableNextCell, tablePreviousCell } from '../editor/tableCommands'
 import type { CommandContribution, CommandRegistry } from './CommandRegistry'
 
@@ -70,7 +71,10 @@ const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
 
   tableNextCell,
   tablePreviousCell,
-  tableNewRow
+  tableNewRow,
+
+  listIndent,
+  listOutdent
 }
 
 export class EditorCommands implements CommandContribution {

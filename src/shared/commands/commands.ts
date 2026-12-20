@@ -101,6 +101,20 @@ export const Commands = defineCommands({
   },
   tableNewRow: { id: 'asta.table.newRow', title: 'New Row', category: 'Table', palette: false },
 
+  // Lists. Away from the start of a list item they do nothing and let the key through.
+  listIndent: {
+    id: 'asta.list.indent',
+    title: 'Indent List Item',
+    category: 'List',
+    palette: false
+  },
+  listOutdent: {
+    id: 'asta.list.outdent',
+    title: 'Outdent List Item',
+    category: 'List',
+    palette: false
+  },
+
   // Selection and cursors
   expandLineSelection: {
     id: 'expandLineSelection',

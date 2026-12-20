@@ -1,8 +1,8 @@
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorSelection, type EditorState, type Line } from '@codemirror/state'
 import type { Command, EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { TableEditor, type TableEdit } from '@shared/markdown/table/TableEditor'
+import { parsedTree, singleCursor } from './markdownSyntax'
 
 /**
  * CodeMirror commands for editing tables. The table logic itself lives in the
@@ -25,9 +25,6 @@ export const tablePreviousCell: Command = (view) => editTable(view, (table) => t
  */
 export const tableNewRow: Command = (view) =>
   editTable(view, (table) => table.newRow()) || createTable(view)
-
-/** How long the parser may work to reach the cursor (it is usually already there). */
-const PARSE_TIMEOUT_MS = 50
 
 function editTable(view: EditorView, action: (table: TableEditor) => TableEdit): boolean {
   const cursor = singleCursor(view.state)
@@ -56,11 +53,6 @@ function createTable(view: EditorView): boolean {
   return true
 }
 
-/** The cursor position, if there is exactly one selection range. */
-function singleCursor(state: EditorState): number | undefined {
-  return state.selection.ranges.length === 1 ? state.selection.main.head : undefined
-}
-
 interface TableLines {
   readonly first: Line
   readonly last: Line
@@ -70,7 +62,7 @@ interface TableLines {
 /** The table containing `pos`, by lines. Tables in blockquotes are left alone. */
 function tableAt(state: EditorState, pos: number): TableLines | undefined {
   const line = state.doc.lineAt(pos)
-  const tree = ensureSyntaxTree(state, line.to, PARSE_TIMEOUT_MS) ?? syntaxTree(state)
+  const tree = parsedTree(state, line.to)
   let range: { from: number; to: number } | undefined
   tree.iterate({
     from: line.from,
@@ -97,7 +89,7 @@ function tableAt(state: EditorState, pos: number): TableLines | undefined {
 /** Whether a line is the first line of a paragraph (so not code, a quote, a heading...). */
 function startsParagraph(state: EditorState, line: Line): boolean {
   const start = line.from + (line.text.length - line.text.trimStart().length)
-  const tree = ensureSyntaxTree(state, line.to, PARSE_TIMEOUT_MS) ?? syntaxTree(state)
+  const tree = parsedTree(state, line.to)
   for (let node: SyntaxNode | null = tree.resolveInner(start, 1); node; node = node.parent) {
     if (node.name === 'Paragraph') {
       const container = node.parent?.name

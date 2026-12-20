@@ -64,6 +64,11 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'shift+tab', command: Commands.tablePreviousCell.id },
   { key: 'enter', command: Commands.tableNewRow.id },
 
+  // Lists: at the start of a list item (in its marker or right after it), Tab and
+  // Shift+Tab nest and unnest the item. Elsewhere they decline the key.
+  { key: 'tab', command: Commands.listIndent.id },
+  { key: 'shift+tab', command: Commands.listOutdent.id },
+
   // Selection and cursors
   { key: 'ctrl+l', mac: 'cmd+l', command: Commands.expandLineSelection.id },
   { key: 'ctrl+d', mac: 'cmd+d', command: Commands.addSelectionToNextFindMatch.id },

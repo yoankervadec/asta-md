@@ -11,7 +11,8 @@ src/
     ipc/           The typed contract for every message between processes
     markdown/      Markdown parser (same as the editor's), MarkdownStructure (what
                    each line is), format/ (MarkdownFormatter and its passes),
-                   table/ (MarkdownTable model, TableEditor for Tab/Enter editing)
+                   table/ (MarkdownTable model, TableEditor for Tab/Enter editing),
+                   list/ (ListEditor: Tab/Shift+Tab nest and unnest list items)
     text/          TextDiff (text -> minimal edits), displayWidth
     components/    Custom components: ComponentDefinition (one file), ComponentSet (what
                    a document can use), ComponentCallParser, Template, ComponentExpander,
@@ -49,7 +50,8 @@ src/
     editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
                    folding, currentLine, EditorOptions (runtime options), EditorStatus
                    (cursor, words, scroll: feeds the bars), custom editing commands,
-                   tableCommands (finds the table at the cursor, applies TableEditor)
+                   tableCommands (finds the table at the cursor, applies TableEditor),
+                   listCommands (same for lists and ListEditor), markdownSyntax
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
     components/    ComponentStore (the ComponentSet this document can use)
