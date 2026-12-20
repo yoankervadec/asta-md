@@ -7,6 +7,7 @@ import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import { CommandService, type CommandContribution } from '../commands/CommandService'
 import { FileCommands } from '../commands/FileCommands'
+import { PreviewCommands } from '../commands/PreviewCommands'
 import { SettingsCommands } from '../commands/SettingsCommands'
 import { WindowCommands } from '../commands/WindowCommands'
 import { ComponentCommands } from '../commands/ComponentCommands'
@@ -106,6 +107,7 @@ export class AstaApp {
     this.registerCommands([
       new FileCommands(this.windows),
       new WindowCommands(),
+      new PreviewCommands(),
       new SettingsCommands(this.windows, this.settings, this.styles),
       new EnvironmentCommands(this.windows, this.environments),
       new ComponentCommands(this.components)
@@ -164,7 +166,11 @@ export class AstaApp {
       // Every window in that folder or below may follow the new default.
       await Promise.all(this.windows.all().map((w) => w.environment.refresh()))
     })
-    router.handle('command:execute', (window, id) => this.commands.execute(id, { window }))
+    router.handle('command:execute', (window, id) =>
+      this.commands.execute(id, { window, surface: window })
+    )
+    router.handle('preview:setText', (window, text) => window.preview?.setText(text))
+    router.handlePreview('preview:getInitialState', (preview) => preview.initialState)
   }
 
   private registerCommands(contributions: readonly CommandContribution[]): void {

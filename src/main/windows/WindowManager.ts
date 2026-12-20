@@ -2,7 +2,16 @@ import { BrowserWindow, app, dialog, type WebContents } from 'electron'
 import { resolve } from 'node:path'
 import { Emitter } from '@shared/events/Emitter'
 import type { WindowLookup } from '../ipc/IpcRouter'
+import type { AppWindow } from './AppWindow'
 import { DocumentWindow, MARKDOWN_FILTERS, type DocumentWindowDeps } from './DocumentWindow'
+import type { PreviewWindow } from './PreviewWindow'
+
+/** A window of the app, and the document it shows. */
+export interface WindowTarget {
+  /** The document window, or the document's preview. */
+  readonly surface: AppWindow
+  readonly document: DocumentWindow
+}
 
 /** Offset between a new window and the previous one, like macOS document apps. */
 const CASCADE_OFFSET = 22
@@ -31,9 +40,10 @@ export class WindowManager implements WindowLookup {
     return [...this.windows]
   }
 
+  /** The document of the focused window, be it the document's window or its preview. */
   focused(): DocumentWindow | undefined {
     const focused = BrowserWindow.getFocusedWindow()
-    return focused ? this.fromBrowserWindow(focused) : undefined
+    return focused ? this.targetOf(focused)?.document : undefined
   }
 
   fromBrowserWindow(browserWindow: BrowserWindow): DocumentWindow | undefined {
@@ -42,6 +52,20 @@ export class WindowManager implements WindowLookup {
 
   fromWebContents(webContents: WebContents): DocumentWindow | undefined {
     return this.all().find((w) => w.browserWindow.webContents === webContents)
+  }
+
+  previewFromWebContents(webContents: WebContents): PreviewWindow | undefined {
+    return this.all().find((w) => w.preview?.browserWindow.webContents === webContents)?.preview
+  }
+
+  /** Which window of which document this is; undefined for a window that is not ours. */
+  targetOf(browserWindow: BrowserWindow): WindowTarget | undefined {
+    for (const document of this.windows) {
+      if (document.browserWindow === browserWindow) return { surface: document, document }
+      const preview = document.preview
+      if (preview?.browserWindow === browserWindow) return { surface: preview, document }
+    }
+    return undefined
   }
 
   createUntitled(): DocumentWindow {

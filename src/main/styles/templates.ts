@@ -41,3 +41,34 @@ export const EDITOR_CSS_TEMPLATE = `/*
  *   .title-bar  .status-bar  .command-bar  .command-bar__list  .command-bar__item
  */
 `
+
+/** Written to preview.css on first launch. A short guide to styling the preview. */
+export const PREVIEW_CSS_TEMPLATE = `/*
+ * Asta preview stylesheet.
+ * Anything here overrides the built-in look of the preview window, and applies
+ * as soon as you save. Open the preview with Cmd+Shift+V (Ctrl+Shift+V).
+ *
+ * The document is ordinary HTML inside .preview-content: h1 ... h6, p, a, ul, ol,
+ * li, blockquote, pre, code, table, th, td, hr, img... Style them as on any page.
+ *
+ * Variables (set on :root):
+ *   --preview-font-family  --preview-heading-font-family  --preview-code-font-family
+ *   --preview-font-size  --preview-line-height
+ *   --preview-max-width (the text column)  --preview-padding (space around it)
+ *   --preview-link  --preview-quote  --preview-rule (borders of tables, rules...)
+ *   --preview-code-background
+ *   --background  --foreground  --muted  --accent (shared with the editor)
+ *
+ * Examples:
+ *
+ * :root { --preview-font-family: Georgia, serif; --preview-max-width: 40em; }
+ * .preview-content h1 { border-bottom: 1px solid var(--preview-rule); }
+ * @media print { ... }
+ *
+ * Environments (each has its own preview.css too, applied after this one):
+ *   [data-environment="lecture"] .preview-content h1 { ... }
+ *
+ * Components: style their classes here, or in a <style> block in the component
+ * file. This file wins over both the built-in look and component styles.
+ */
+`

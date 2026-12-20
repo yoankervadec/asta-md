@@ -25,6 +25,9 @@ export class EnvironmentCommands implements CommandContribution {
     commands.register(Commands.openEnvironmentStylesheet.id, ({ window }) =>
       this.openFile(window, (e) => e.stylePath)
     )
+    commands.register(Commands.openEnvironmentPreviewStylesheet.id, ({ window }) =>
+      this.openFile(window, (e) => e.previewStylePath)
+    )
     commands.register(Commands.revealEnvironmentsFolder.id, async () => {
       await mkdir(this.environments.directory, { recursive: true })
       await shell.openPath(this.environments.directory)

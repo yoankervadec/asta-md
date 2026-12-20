@@ -43,11 +43,9 @@ export abstract class MenuBuilder {
       label: title,
       accelerator: keybindings.primaryFor(id)?.toAccelerator(keybindings.os),
       click: (_item, focusedWindow) => {
-        const window =
-          focusedWindow instanceof BrowserWindow
-            ? windows.fromBrowserWindow(focusedWindow)
-            : undefined
-        void commands.execute(id, { window })
+        const target =
+          focusedWindow instanceof BrowserWindow ? windows.targetOf(focusedWindow) : undefined
+        void commands.execute(id, { window: target?.document, surface: target?.surface })
       },
       ...overrides
     }
@@ -81,6 +79,7 @@ export abstract class MenuBuilder {
         this.separator,
         this.command('openEnvironmentSettings'),
         this.command('openEnvironmentStylesheet'),
+        this.command('openEnvironmentPreviewStylesheet'),
         this.command('revealEnvironmentsFolder')
       ]
     }
@@ -137,6 +136,8 @@ export abstract class MenuBuilder {
       label: 'View',
       submenu: [
         this.command('showCommands'),
+        this.command('showPreview'),
+        this.command('showPreviewToSide'),
         this.separator,
         this.command('toggleWordWrap'),
         this.command('toggleStatusBar'),

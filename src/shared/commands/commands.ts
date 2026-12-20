@@ -147,6 +147,16 @@ export const Commands = defineCommands({
     category: 'View',
     palette: false
   },
+  showPreview: {
+    id: 'markdown.showPreview',
+    title: 'Open Preview',
+    category: 'View'
+  },
+  showPreviewToSide: {
+    id: 'markdown.showPreviewToSide',
+    title: 'Open Preview to the Side',
+    category: 'View'
+  },
   toggleWordWrap: {
     id: 'editor.action.toggleWordWrap',
     title: 'Word Wrap',
@@ -189,6 +199,11 @@ export const Commands = defineCommands({
     title: 'Open Environment Stylesheet',
     category: 'Environment'
   },
+  openEnvironmentPreviewStylesheet: {
+    id: 'asta.environment.openPreviewStylesheet',
+    title: 'Open Environment Preview Stylesheet',
+    category: 'Environment'
+  },
   revealEnvironmentsFolder: {
     id: 'asta.environment.revealFolder',
     title: 'Show Environments Folder',
@@ -221,6 +236,11 @@ export const Commands = defineCommands({
   openEditorStylesheet: {
     id: 'asta.preferences.openEditorStylesheet',
     title: 'Editor Stylesheet...',
+    category: 'Preferences'
+  },
+  openPreviewStylesheet: {
+    id: 'asta.preferences.openPreviewStylesheet',
+    title: 'Preview Stylesheet...',
     category: 'Preferences'
   }
 })

@@ -9,14 +9,15 @@ import { parseSettingsText, reportSettingsProblems } from '../settings/parseSett
 
 /**
  * One environment: a folder holding a settings.json (overrides on top of the
- * global settings), an editor.css (added after the global one) and a components/
- * folder (replacing global components of the same name). All are optional and
- * reload live.
+ * global settings), an editor.css and a preview.css (each added after the global
+ * one) and a components/ folder (replacing global components of the same name).
+ * All are optional and reload live.
  */
 export class Environment {
   private readonly resolver = new SettingsResolver()
   private readonly settingsFile: WatchedTextFile
   private readonly styleFile: WatchedTextFile
+  private readonly previewStyleFile: WatchedTextFile
   private readonly componentFolder: ComponentFolder
   private readonly didChange = new Emitter<void>()
   readonly onDidChange = this.didChange.event
@@ -29,11 +30,13 @@ export class Environment {
   ) {
     this.settingsFile = new WatchedTextFile(join(directory, 'settings.json'), null)
     this.styleFile = new WatchedTextFile(join(directory, 'editor.css'), null)
+    this.previewStyleFile = new WatchedTextFile(join(directory, 'preview.css'), null)
     this.settingsFile.onDidChange((text) => {
       this.currentOverrides = this.parse(text)
       this.didChange.fire()
     })
     this.styleFile.onDidChange(() => this.didChange.fire())
+    this.previewStyleFile.onDidChange(() => this.didChange.fire())
     this.componentFolder = new ComponentFolder(
       join(directory, 'components'),
       `environments/${name}/components`
@@ -49,13 +52,23 @@ export class Environment {
     return this.styleFile.filePath
   }
 
+  get previewStylePath(): string {
+    return this.previewStyleFile.filePath
+  }
+
   /** The settings this environment changes, all valid. */
   get overrides(): Partial<Settings> {
     return this.currentOverrides
   }
 
+  /** The environment's editor.css. */
   get css(): string {
     return this.styleFile.content
+  }
+
+  /** The environment's preview.css. */
+  get previewCss(): string {
+    return this.previewStyleFile.content
   }
 
   get components(): readonly ComponentSource[] {
@@ -74,6 +87,7 @@ export class Environment {
     await Promise.all([
       this.settingsFile.initialize(),
       this.styleFile.initialize(),
+      this.previewStyleFile.initialize(),
       this.componentFolder.initialize()
     ])
     this.currentOverrides = this.parse(this.settingsFile.content)
@@ -82,6 +96,7 @@ export class Environment {
   dispose(): void {
     this.settingsFile.dispose()
     this.styleFile.dispose()
+    this.previewStyleFile.dispose()
     this.componentFolder.dispose()
     this.didChange.dispose()
   }

@@ -31,3 +31,13 @@ export const ENVIRONMENT_CSS_TEMPLATE = `/*
  *   [data-environment="lecture"] .tok-heading1 { ... }
  */
 `
+
+/** Written to a new environment's preview.css. */
+export const ENVIRONMENT_PREVIEW_CSS_TEMPLATE = `/*
+ * Preview stylesheet for this environment. It applies after the global
+ * preview.css, so its rules win, and it reloads as soon as you save.
+ *
+ * The global preview.css can also target an environment:
+ *   [data-environment="lecture"] .preview-content h1 { ... }
+ */
+`

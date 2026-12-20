@@ -23,6 +23,7 @@ import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
 import { KeybindingService } from '../keybindings/KeybindingService'
+import { PreviewSync } from '../preview/PreviewSync'
 import { AppearanceController } from '../settings/AppearanceController'
 import { SettingsStore } from '../settings/SettingsStore'
 import { UserStyleController } from '../settings/UserStyleController'
@@ -55,6 +56,7 @@ export class Workbench {
   readonly commandBar: CommandBar
   readonly appearance: AppearanceController
   readonly userStyles: UserStyleController
+  readonly previewSync: PreviewSync
 
   static async create(bridge: AstaBridge): Promise<Workbench> {
     const initial = await bridge.invoke('window:getInitialState')
@@ -65,7 +67,8 @@ export class Workbench {
     this.os = initial.os
     this.commands = new CommandRegistry(bridge)
     this.settings = new SettingsStore(bridge, initial.settings)
-    this.userStyles = new UserStyleController(bridge, initial.styles)
+    this.userStyles = new UserStyleController(initial.styles)
+    bridge.on('styles:changed', (sheets) => this.userStyles.apply(sheets))
     this.components = new ComponentStore(bridge, initial.components)
     this.componentAssist = new ComponentAssist(this.components)
     this.window = new WindowStateStore(bridge, initial.window)
@@ -97,6 +100,7 @@ export class Workbench {
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
     this.appearance = new AppearanceController(this.settings, this.environment)
     this.formatter = new DocumentFormatter(this.editor)
+    this.previewSync = new PreviewSync(bridge, this.editor, this.window)
     this.commandBar = new CommandBar(this.commands, this.editor, this.keybindingResolver)
     this.document.addSaveParticipant(() => {
       if (this.settings.current['editor.formatOnSave']) this.formatter.format()
@@ -121,6 +125,7 @@ export class Workbench {
     // Requests from the main process.
     bridge.handle('command:execute', (id) => this.commands.executeLocal(id))
     bridge.handle('document:getSnapshot', () => this.document.snapshotForSave())
+    bridge.handle('document:getText', () => this.editor.document.toString())
   }
 
   /** Facts available to keybinding `when` clauses. */

@@ -1,6 +1,5 @@
-import { BrowserWindow, app, dialog, nativeTheme, shell } from 'electron'
+import { BrowserWindow, app, dialog, nativeTheme, screen } from 'electron'
 import { basename, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { is } from '@electron-toolkit/utils'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
 import type {
@@ -19,6 +18,10 @@ import { RendererConnection } from '../ipc/RendererConnection'
 import type { Platform } from '../platform/Platform'
 import type { SettingsService } from '../settings/SettingsService'
 import type { UserStyleService } from '../styles/UserStyleService'
+import type { AppWindow } from './AppWindow'
+import { keepPageInPlace, loadPage } from './pages'
+import { PreviewWindow } from './PreviewWindow'
+import { sideBySideBounds } from './windowLayout'
 
 export const MARKDOWN_FILTERS: Electron.FileFilter[] = [
   { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
@@ -47,8 +50,11 @@ export interface DocumentWindowOptions {
  * One window editing one document. Owns the BrowserWindow, knows the file path and
  * whether there are unsaved changes, and handles saving and the close prompt.
  * The text itself lives in the renderer; this class asks for it when needed.
+ *
+ * Also owns the document's preview window, when one is open, and closes it with
+ * the document.
  */
-export class DocumentWindow {
+export class DocumentWindow implements AppWindow {
   readonly browserWindow: BrowserWindow
   readonly renderer: RendererConnection
   /** The document's environment: decides this window's effective settings and styles. */
@@ -78,6 +84,7 @@ export class DocumentWindow {
   private initialContent: string
   private dirty = false
   private alwaysOnTop = false
+  private previewWindow: PreviewWindow | undefined
   private closeConfirmed = false
   private closePromptOpen = false
   private readonly subscriptions: Disposable[] = []
@@ -118,7 +125,7 @@ export class DocumentWindow {
         const settings = this.environment.settings
         this.applySettings(settings)
         this.renderer.emit('settings:changed', settings)
-        this.renderer.emit('styles:changed', this.environment.styles)
+        this.renderer.emit('styles:changed', this.environment.editorStyles)
         this.renderer.emit('environment:changed', this.environment.info)
         this.renderer.emit('components:changed', this.environment.components)
       })
@@ -153,7 +160,12 @@ export class DocumentWindow {
   }
 
   get windowState(): WindowState {
-    return { alwaysOnTop: this.alwaysOnTop }
+    return { alwaysOnTop: this.alwaysOnTop, previewOpen: this.previewWindow !== undefined }
+  }
+
+  /** The document's preview window, while it is open. */
+  get preview(): PreviewWindow | undefined {
+    return this.previewWindow
   }
 
   async getInitialState(): Promise<InitialWindowState> {
@@ -163,7 +175,7 @@ export class DocumentWindow {
       document: { ...this.info, content: this.initialContent },
       window: this.windowState,
       settings: this.environment.settings,
-      styles: this.environment.styles,
+      styles: this.environment.editorStyles,
       environment: this.environment.info,
       components: this.environment.components
     }
@@ -197,8 +209,57 @@ export class DocumentWindow {
   setAlwaysOnTop(on: boolean): void {
     this.alwaysOnTop = on
     this.applySettings(this.environment.settings)
-    this.renderer.emit('window:stateChanged', this.windowState)
-    this.didChangeWindowState.fire(this.windowState)
+    this.publishWindowState()
+  }
+
+  /**
+   * Opens the preview beside the document, with the text as it is now, or
+   * brings it to the front when it is already open.
+   */
+  async showPreview(): Promise<void> {
+    if (this.previewWindow) this.previewWindow.focus()
+    else await this.openPreview()
+  }
+
+  /**
+   * Opens the preview if needed, then gives the document the left half of its
+   * screen and the preview the right half, both at full height. The document
+   * keeps the focus, to go on typing.
+   */
+  async showPreviewToSide(): Promise<void> {
+    const preview = await this.openPreview()
+    if (!preview) return
+    await Promise.all([leaveFullScreen(this.browserWindow), leaveFullScreen(preview.browserWindow)])
+    const workArea = screen.getDisplayMatching(this.browserWindow.getBounds()).workArea
+    const bounds = sideBySideBounds(workArea)
+    this.browserWindow.setBounds(bounds.document)
+    preview.browserWindow.setBounds(bounds.preview)
+    preview.browserWindow.showInactive()
+    this.focus()
+  }
+
+  /**
+   * The preview, opened with the text as it is now if it was not open.
+   * Undefined if the document closed meanwhile.
+   */
+  private async openPreview(): Promise<PreviewWindow | undefined> {
+    if (this.previewWindow) return this.previewWindow
+    const text = await this.renderer.request('document:getText')
+    // Opened or closed while waiting for the text.
+    if (this.previewWindow || this.browserWindow.isDestroyed()) return this.previewWindow
+
+    const preview = new PreviewWindow(
+      { document: this.info, text, besides: this.browserWindow },
+      { platform: this.deps.platform, environment: this.environment }
+    )
+    this.previewWindow = preview
+    preview.onDidClose(() => {
+      this.previewWindow = undefined
+      this.publishWindowState()
+    })
+    // From now on, the renderer sends the text as the user types.
+    this.publishWindowState()
+    return preview
   }
 
   /**
@@ -238,9 +299,12 @@ export class DocumentWindow {
   // Internals
 
   private load(): void {
-    const url = process.env['ELECTRON_RENDERER_URL']
-    if (is.dev && url) void this.browserWindow.loadURL(url)
-    else void this.browserWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    loadPage(this.browserWindow, 'index')
+  }
+
+  private publishWindowState(): void {
+    this.renderer.emit('window:stateChanged', this.windowState)
+    this.didChangeWindowState.fire(this.windowState)
   }
 
   private setPath(newPath: string): void {
@@ -248,6 +312,7 @@ export class DocumentWindow {
     if (oldPath === newPath) return
     this.filePath = newPath
     this.updateRepresentation()
+    this.previewWindow?.setDocument(this.info)
     void this.environment.setFilePath(newPath)
     this.didChangePath.fire({ oldPath, newPath })
   }
@@ -270,7 +335,6 @@ export class DocumentWindow {
 
   private wireWindowEvents(): void {
     const win = this.browserWindow
-    const contents = win.webContents
 
     win.once('ready-to-show', () => win.show())
     // .asta.json files or environment folders may have changed while away.
@@ -283,24 +347,15 @@ export class DocumentWindow {
     })
 
     win.on('closed', () => {
+      this.previewWindow?.close()
       this.renderer.dispose()
       for (const dispose of this.subscriptions) dispose()
       this.environment.dispose()
       this.didClose.fire()
     })
 
-    // Links open in the browser, never inside the app.
-    contents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) void shell.openExternal(url)
-      return { action: 'deny' }
-    })
-
-    // The page must never navigate away. A file dropped on the window shows up
-    // as a navigation to file://...: open it instead.
-    contents.on('will-navigate', (event, url) => {
-      event.preventDefault()
-      if (url.startsWith('file:')) this.didRequestOpen.fire(fileURLToPath(url))
-    })
+    // A file dropped on the window is opened in a window of its own.
+    keepPageInPlace(win.webContents, (path) => this.didRequestOpen.fire(path))
   }
 
   /** The macOS-style "Do you want to save the changes...?" sheet. */
@@ -337,4 +392,19 @@ export class DocumentWindow {
       this.closePromptOpen = false
     }
   }
+}
+
+/**
+ * Brings a window back to a normal, movable state: out of full screen (once the
+ * animation has ended), unmaximized, restored.
+ */
+async function leaveFullScreen(window: BrowserWindow): Promise<void> {
+  if (window.isFullScreen()) {
+    await new Promise<void>((resolve) => {
+      window.once('leave-full-screen', () => resolve())
+      window.setFullScreen(false)
+    })
+  }
+  if (window.isMaximized()) window.unmaximize()
+  if (window.isMinimized()) window.restore()
 }

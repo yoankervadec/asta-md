@@ -1,0 +1,57 @@
+import { ComponentExpander, type MarkdownRenderer } from '@shared/components/ComponentExpander'
+import { ComponentSet } from '@shared/components/ComponentSet'
+import type { PreviewBridge } from '@shared/ipc/bridge'
+import type { PreviewInitialState } from '@shared/ipc/contract'
+import { MarkdownItRenderer } from '@shared/preview/MarkdownItRenderer'
+import { UserStyleController } from '../settings/UserStyleController'
+import { PreviewView } from './PreviewView'
+
+/**
+ * The preview page's composition root, and its whole job: render the document
+ * (components expanded, then Markdown to HTML) whenever the text or the
+ * components change, and keep the user's preview.css applied.
+ *
+ * Rendering happens here, in the preview's own process, so typing in the
+ * editor never waits for it.
+ */
+export class PreviewPage {
+  private readonly view: PreviewView
+  private readonly userStyles: UserStyleController
+  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer()
+  private text: string
+  private components: ComponentSet
+
+  static async create(bridge: PreviewBridge, root: HTMLElement): Promise<PreviewPage> {
+    const initial = await bridge.invoke('preview:getInitialState')
+    return new PreviewPage(bridge, root, initial)
+  }
+
+  private constructor(bridge: PreviewBridge, root: HTMLElement, initial: PreviewInitialState) {
+    this.text = initial.text
+    this.components = ComponentSet.fromSources(initial.components)
+    this.view = new PreviewView(root, initial.os)
+    this.view.setDocument(initial.document)
+    this.view.setEnvironment(initial.environment)
+    this.userStyles = new UserStyleController(initial.styles)
+    this.render()
+
+    bridge.on('preview:text', (text) => {
+      this.text = text
+      this.render()
+    })
+    bridge.on('preview:components', (sources) => {
+      this.components = ComponentSet.fromSources(sources)
+      this.render()
+    })
+    bridge.on('preview:styles', (sheets) => this.userStyles.apply(sheets))
+    bridge.on('preview:document', (document) => this.view.setDocument(document))
+    bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
+  }
+
+  private render(): void {
+    // Problems (unknown components...) are already underlined in the editor;
+    // here the faulty parts simply render empty.
+    const { html, styles } = new ComponentExpander(this.components, this.markdown).expand(this.text)
+    this.view.show(html, styles)
+  }
+}

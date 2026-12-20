@@ -8,6 +8,6 @@ export class FileCommands implements CommandContribution {
   register(commands: CommandService): void {
     commands.register(Commands.newFile.id, () => this.windows.createUntitled())
     commands.register(Commands.openFile.id, () => this.windows.showOpenDialog())
-    commands.register(Commands.closeWindow.id, ({ window }) => window?.close())
+    commands.register(Commands.closeWindow.id, ({ surface }) => surface?.close())
   }
 }

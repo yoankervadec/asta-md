@@ -1,10 +1,16 @@
 import type { CommandId } from '@shared/commands/commands'
 import type { Disposable } from '@shared/events/Emitter'
+import type { AppWindow } from '../windows/AppWindow'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 
 export interface CommandContext {
-  /** The window the command applies to, if any (none on macOS with all windows closed). */
+  /** The document the command applies to, if any (none on macOS with all windows closed). */
   readonly window: DocumentWindow | undefined
+  /**
+   * The window the command was given in: the document's window, or its preview.
+   * Commands about the window itself (Close Window...) act on this one.
+   */
+  readonly surface: AppWindow | undefined
 }
 
 export type MainCommandHandler = (context: CommandContext) => unknown
@@ -33,7 +39,9 @@ export class CommandService {
       await handler(context)
       return
     }
-    if (context.window) {
+    // Renderer commands act on the editor, so they only run from the document's
+    // own window: Undo or Find given in the preview would act out of sight.
+    if (context.window && context.surface === context.window) {
       await context.window.renderer.request('command:execute', id)
       return
     }

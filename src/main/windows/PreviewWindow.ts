@@ -1,0 +1,132 @@
+import { BrowserWindow, nativeTheme, screen } from 'electron'
+import { join } from 'node:path'
+import { Emitter, type Disposable } from '@shared/events/Emitter'
+import type {
+  DocumentInfo,
+  PreviewEvents,
+  PreviewInitialState,
+  PreviewRequests
+} from '@shared/ipc/contract'
+import type { WindowEnvironment } from '../environments/WindowEnvironment'
+import { RendererConnection } from '../ipc/RendererConnection'
+import type { Platform } from '../platform/Platform'
+import type { AppWindow } from './AppWindow'
+import { keepPageInPlace, loadPage } from './pages'
+import { previewBounds } from './windowLayout'
+
+export interface PreviewWindowOptions {
+  readonly document: DocumentInfo
+  readonly text: string
+  /** The document window it belongs to: the preview opens beside it. */
+  readonly besides: BrowserWindow
+}
+
+/**
+ * The rendered view of one document, in a window of its own. It is owned by its
+ * DocumentWindow, which sends it the text as the user types and closes it along
+ * with the document.
+ *
+ * Rendering happens in the preview's page, not here: this class only holds what
+ * the page needs (text, stylesheets, components) and passes changes on.
+ */
+export class PreviewWindow implements AppWindow {
+  readonly browserWindow: BrowserWindow
+  private readonly page: RendererConnection<PreviewEvents, PreviewRequests>
+
+  private document: DocumentInfo
+  private text: string
+  private readonly subscriptions: Disposable[] = []
+  private readonly didClose = new Emitter<void>()
+  readonly onDidClose = this.didClose.event
+
+  constructor(
+    options: PreviewWindowOptions,
+    private readonly deps: { readonly platform: Platform; readonly environment: WindowEnvironment }
+  ) {
+    this.document = options.document
+    this.text = options.text
+
+    const besides = options.besides.getBounds()
+    this.browserWindow = new BrowserWindow({
+      ...previewBounds(besides, screen.getDisplayMatching(besides).workArea),
+      minWidth: 320,
+      minHeight: 200,
+      show: false,
+      // Same as --background in workbench.css, so the window never flashes.
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#fcfcfb',
+      ...deps.platform.windowChrome(),
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.js'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        spellcheck: false
+      }
+    })
+    this.page = new RendererConnection(this.browserWindow.webContents)
+    this.updateTitle()
+
+    const environment = deps.environment
+    this.subscriptions.push(
+      environment.onDidChange(() => {
+        this.page.emit('preview:styles', environment.previewStyles)
+        this.page.emit('preview:components', environment.components)
+        this.page.emit('preview:environment', environment.name)
+      })
+    )
+    this.wireWindowEvents()
+    loadPage(this.browserWindow, 'preview')
+  }
+
+  get initialState(): PreviewInitialState {
+    const environment = this.deps.environment
+    return {
+      os: this.deps.platform.os,
+      document: this.document,
+      text: this.text,
+      styles: environment.previewStyles,
+      components: environment.components,
+      environment: environment.name
+    }
+  }
+
+  focus(): void {
+    if (this.browserWindow.isMinimized()) this.browserWindow.restore()
+    this.browserWindow.focus()
+  }
+
+  close(): void {
+    this.browserWindow.close()
+  }
+
+  setText(text: string): void {
+    if (text === this.text) return
+    this.text = text
+    this.page.emit('preview:text', text)
+  }
+
+  /** The document was saved under another name. */
+  setDocument(document: DocumentInfo): void {
+    this.document = document
+    this.updateTitle()
+    this.page.emit('preview:document', document)
+  }
+
+  private updateTitle(): void {
+    // Used by Mission Control and the Window menu; the page draws its own title bar.
+    this.browserWindow.setTitle(`${this.document.displayName} (Preview)`)
+  }
+
+  private wireWindowEvents(): void {
+    const win = this.browserWindow
+    // Shown without taking focus: the user keeps typing in the document.
+    win.once('ready-to-show', () => win.showInactive())
+    win.on('closed', () => {
+      this.page.dispose()
+      for (const dispose of this.subscriptions) dispose()
+      this.didClose.fire()
+      this.didClose.dispose()
+    })
+    keepPageInPlace(win.webContents)
+  }
+}

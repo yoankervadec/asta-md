@@ -19,5 +19,8 @@ export class SettingsCommands implements CommandContribution {
     commands.register(Commands.openEditorStylesheet.id, () =>
       this.windows.openFile(this.styles.pathOf('editor'))
     )
+    commands.register(Commands.openPreviewStylesheet.id, () =>
+      this.windows.openFile(this.styles.pathOf('preview'))
+    )
   }
 }

@@ -1,0 +1,176 @@
+/*
+ * The preview window: a title bar, then the rendered document, centred, in a
+ * readable proportional font. Reuses the colours and title bar of workbench.css.
+ *
+ * Cascade, from weakest to strongest:
+ *   app          this file and workbench.css
+ *   components   the <style> blocks of the components the document uses
+ *   (unlayered)  the user's preview.css, global then the environment's
+ * so the user's rules always win, whatever their specificity.
+ */
+
+@layer app, components;
+
+@layer app {
+  :root {
+    --preview-font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --preview-heading-font-family: var(--preview-font-family);
+    --preview-code-font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --preview-font-size: 16px;
+    --preview-line-height: 1.6;
+    --preview-max-width: 46em;
+    --preview-padding: 32px;
+    --preview-link: var(--accent);
+    --preview-quote: var(--muted);
+    --preview-rule: var(--border);
+    --preview-code-background: rgb(0 0 0 / 4.5%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --preview-code-background: rgb(255 255 255 / 7%);
+    }
+  }
+
+  .preview-window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .title-bar__label {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .preview-window__scroller {
+    flex: 1;
+    overflow: auto;
+  }
+
+  /* ------------------------------------------------------------- Document */
+
+  .preview-content {
+    max-width: calc(var(--preview-max-width) + 2 * var(--preview-padding));
+    margin: 0 auto;
+    padding: calc(var(--preview-padding) / 2) var(--preview-padding) var(--preview-padding);
+    font-family: var(--preview-font-family);
+    font-size: var(--preview-font-size);
+    line-height: var(--preview-line-height);
+    overflow-wrap: break-word;
+    /* Text in the preview can be selected and copied. */
+    user-select: text;
+  }
+
+  .preview-content > :first-child {
+    margin-top: 0;
+  }
+
+  .preview-content :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.6em 0 0.6em;
+    font-family: var(--preview-heading-font-family);
+    line-height: 1.25;
+  }
+
+  .preview-content h1 {
+    font-size: 2em;
+  }
+
+  .preview-content h2 {
+    font-size: 1.5em;
+  }
+
+  .preview-content h3 {
+    font-size: 1.25em;
+  }
+
+  .preview-content h4,
+  .preview-content h5,
+  .preview-content h6 {
+    font-size: 1em;
+  }
+
+  .preview-content h6 {
+    color: var(--muted);
+  }
+
+  .preview-content :is(p, ul, ol, blockquote, pre, table, dl) {
+    margin: 0 0 1em;
+  }
+
+  .preview-content :is(ul, ol) {
+    padding-left: 1.6em;
+  }
+
+  .preview-content li > :is(ul, ol) {
+    margin-bottom: 0;
+  }
+
+  .preview-content a {
+    color: var(--preview-link);
+    text-decoration: none;
+  }
+
+  .preview-content a:hover {
+    text-decoration: underline;
+  }
+
+  .preview-content blockquote {
+    padding: 0 1em;
+    border-left: 3px solid var(--preview-rule);
+    color: var(--preview-quote);
+  }
+
+  .preview-content blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  .preview-content code {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--preview-code-background);
+    font-family: var(--preview-code-font-family);
+    font-size: 0.875em;
+  }
+
+  .preview-content pre {
+    padding: 0.9em 1em;
+    border-radius: 6px;
+    background: var(--preview-code-background);
+    overflow-x: auto;
+    line-height: 1.45;
+  }
+
+  .preview-content pre code {
+    padding: 0;
+    background: none;
+    font-size: 0.875em;
+  }
+
+  .preview-content table {
+    border-collapse: collapse;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .preview-content :is(th, td) {
+    padding: 0.4em 0.8em;
+    border: 1px solid var(--preview-rule);
+  }
+
+  .preview-content th {
+    font-weight: 600;
+  }
+
+  .preview-content hr {
+    height: 1px;
+    margin: 2em 0;
+    border: 0;
+    background: var(--preview-rule);
+  }
+
+  .preview-content img {
+    max-width: 100%;
+  }
+}

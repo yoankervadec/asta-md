@@ -77,8 +77,17 @@ export class WindowEnvironment {
     return this.effectiveSettings
   }
 
-  get styles(): UserStyleSheets {
-    return { ...this.deps.styles.current, environment: this.environment?.css ?? '' }
+  /** editor.css files: global, then the environment's. */
+  get editorStyles(): UserStyleSheets {
+    return { global: this.deps.styles.current.editor, environment: this.environment?.css ?? '' }
+  }
+
+  /** preview.css files: global, then the environment's. */
+  get previewStyles(): UserStyleSheets {
+    return {
+      global: this.deps.styles.current.preview,
+      environment: this.environment?.previewCss ?? ''
+    }
   }
 
   get components(): readonly ComponentSource[] {

@@ -8,13 +8,17 @@ import type { Settings } from '../settings/schema'
  * window's renderer. Both sides are typed from these interfaces, so renaming a
  * channel or changing a payload is a compile error everywhere it is used.
  *
- * Three directions, three interfaces:
+ * Three directions, three interfaces, for the editor window:
  *   MainApi         renderer asks main, waits for an answer   (ipcRenderer.invoke)
  *   RendererApi     main asks renderer, waits for an answer   (custom RPC, see RendererConnection)
  *   RendererEvents  main notifies renderer, no answer         (webContents.send)
  *
+ * The preview window is another page with its own, smaller contract: PreviewApi
+ * and PreviewEvents (it answers no requests).
+ *
  * To add a message: add a line to the right interface, then implement it on the
- * receiving side (`IpcRouter.handle` in main, `bridge.handle` / `bridge.on` in the renderer).
+ * receiving side (`IpcRouter.handle` / `handlePreview` in main, `bridge.handle` /
+ * `bridge.on` in the page). Channel names must be unique across all interfaces.
  */
 
 // ---------------------------------------------------------------------------
@@ -35,16 +39,18 @@ export interface DocumentInfo {
 
 export interface WindowState {
   readonly alwaysOnTop: boolean
+  /** The document's preview window is open. */
+  readonly previewOpen: boolean
 }
 
 /**
- * User stylesheets, by id, in the order they apply. Content is raw CSS.
- * ("preview" joins in the preview phase.)
+ * The user stylesheets of one page, by id, in the order they apply. Content is
+ * raw CSS. The editor gets editor.css files, the preview preview.css files.
  */
 export interface UserStyleSheets {
-  /** editor.css next to settings.json. */
-  readonly editor: string
-  /** The document's environment's editor.css; empty without an environment. */
+  /** The file next to settings.json. */
+  readonly global: string
+  /** The document's environment's file; empty without an environment. */
   readonly environment: string
 }
 
@@ -125,6 +131,8 @@ export interface MainApi {
    * already defines that component, opens its file instead.
    */
   'components:create': (request: NewComponentRequest) => void
+  /** The document's text, for its open preview (sent after a short pause in typing). */
+  'preview:setText': (text: string) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }
@@ -132,6 +140,8 @@ export interface MainApi {
 /** Main -> renderer, with a response. */
 export interface RendererApi {
   'document:getSnapshot': () => DocumentSnapshot
+  /** The current text, as is (unlike getSnapshot, no save participants run). */
+  'document:getText': () => string
   /** Run a renderer command (Save, Undo...), e.g. from a native menu click. */
   'command:execute': (id: CommandId) => void
 }
@@ -146,6 +156,39 @@ export interface RendererEvents {
   'styles:changed': (styles: UserStyleSheets) => void
   'components:changed': (components: readonly ComponentSource[]) => void
 }
+
+// ---------------------------------------------------------------------------
+// The preview window
+
+export interface PreviewInitialState {
+  readonly os: OperatingSystem
+  readonly document: DocumentInfo
+  /** The text to render, as last sent by the editor (front matter included). */
+  readonly text: string
+  /** preview.css files: global, then the environment's. */
+  readonly styles: UserStyleSheets
+  readonly components: readonly ComponentSource[]
+  /** The document's environment, null without one. */
+  readonly environment: string | null
+}
+
+/** Preview -> main, with a response. */
+export interface PreviewApi {
+  'preview:getInitialState': () => PreviewInitialState
+}
+
+/** Main -> preview, fire and forget. */
+export interface PreviewEvents {
+  'preview:text': (text: string) => void
+  /** The document was saved under another name. */
+  'preview:document': (document: DocumentInfo) => void
+  'preview:styles': (styles: UserStyleSheets) => void
+  'preview:components': (components: readonly ComponentSource[]) => void
+  'preview:environment': (name: string | null) => void
+}
+
+/** The preview answers no requests from main. */
+export type PreviewRequests = Record<never, never>
 
 // ---------------------------------------------------------------------------
 // Helpers to derive argument and result types from the maps above.

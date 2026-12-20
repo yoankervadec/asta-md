@@ -87,6 +87,8 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'f1', command: Commands.showCommands.id },
   { key: 'alt+z', command: Commands.toggleWordWrap.id },
   { key: 'ctrl+shift+i', mac: 'alt+cmd+i', command: Commands.toggleDevTools.id },
+  { key: 'ctrl+shift+v', mac: 'cmd+shift+v', command: Commands.showPreview.id },
+  { key: 'ctrl+k v', mac: 'cmd+k v', command: Commands.showPreviewToSide.id },
 
   // Preferences
   { key: 'ctrl+,', mac: 'cmd+,', command: Commands.openSettingsJson.id }

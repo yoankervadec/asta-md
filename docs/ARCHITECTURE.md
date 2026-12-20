@@ -16,10 +16,13 @@ src/
     components/    Custom components: ComponentDefinition (one file), ComponentSet (what
                    a document can use), ComponentCallParser, Template, ComponentExpander,
                    ComponentDocument (whole-document checks, completion context)
+    preview/       MarkdownItRenderer (the preview's MarkdownRenderer)
     events/        Emitter<T>, Disposable
   main/       Node side: windows, files, menus, settings file
     app/           AstaApp: composition root and app lifecycle
-    windows/       DocumentWindow (one per file), WindowManager
+    windows/       DocumentWindow (one per file), PreviewWindow (owned by one), AppWindow
+                   (either), WindowManager, pages (loading a page), windowLayout (where
+                   windows go)
     commands/      CommandService + command contributions (File, Window, Settings)
     menu/          MenuBuilder (abstract) + Mac / Windows subclasses
     platform/      Platform interface + Mac / Windows implementations
@@ -31,9 +34,10 @@ src/
                    settings and styles), folderEnvironment (.asta.json lookup and writing)
     components/    ComponentFolder (a components/ folder, read and reloaded live)
     settings/      SettingsService (settings.json)
-    styles/        UserStyleService (editor.css), templates
+    styles/        UserStyleService (editor.css, preview.css), templates
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
-  renderer/   The page: CodeMirror editor and React UI
+  renderer/   The pages: the editor window (CodeMirror and React, entry main.tsx) and
+              the preview window (plain DOM, entry preview/main.ts)
     app/           Workbench: composition root for one window; WorkbenchLayout (which
                    bars are shown)
     commands/      CommandRegistry + command contributions (Document, Editor, Format, View)
@@ -47,6 +51,8 @@ src/
     format/        DocumentFormatter (applies the formatter as one undoable edit)
     keybindings/   KeybindingService (rules -> CodeMirror keymap), ContextKeyService
     components/    ComponentStore (the ComponentSet this document can use)
+    preview/       PreviewSync (editor side: sends the text while a preview is open);
+                   PreviewPage (the preview page's composition root), PreviewView
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
@@ -73,19 +79,19 @@ first, the features of the second.
 
 ### Roadmap
 
-| Feature                                                                   | Status                                     |
-| ------------------------------------------------------------------------- | ------------------------------------------ |
-| One window per file                                                       | Done                                       |
-| Collapsible sections on headings                                          | Done (`editor/folding.ts`)                 |
-| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)            |
-| Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                        |
-| Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                       |
-| Preview, opened by a command                                              | To do                                      |
-| Custom CSS for the preview, reloaded live                                 | To do                                      |
-| Spelling in French and English                                            | Partial: native checker, system languages  |
-| Grammar in French and English                                             | To do                                      |
-| Custom components with properties (e.g. a header reused across documents) | Partial: shared model done (`components/`) |
-| Environments: document types with their own settings and components       | Settings and CSS done; components to do    |
+| Feature                                                                   | Status                                    |
+| ------------------------------------------------------------------------- | ----------------------------------------- |
+| One window per file                                                       | Done                                      |
+| Collapsible sections on headings                                          | Done (`editor/folding.ts`)                |
+| Syntax highlighting in fenced code blocks and raw HTML                    | Done (`editor/highlighting.ts`)           |
+| Custom CSS for the editor, reloaded live                                  | Done (`editor.css`)                       |
+| Command bar (bottom left, Cmd+Shift+P)                                    | Done (`commandBar/`)                      |
+| Preview, opened by a command                                              | Done (`preview.css`, Preview below)       |
+| Custom CSS for the preview, reloaded live                                 | Done (`preview.css`)                      |
+| Spelling in French and English                                            | Partial: native checker, system languages |
+| Grammar in French and English                                             | To do                                     |
+| Custom components with properties (e.g. a header reused across documents) | Done: editor and preview (`components/`)  |
+| Environments: document types with their own settings and components       | Settings and CSS done; components to do   |
 
 Design with the unfinished items in mind: components will need one model shared by
 the editor and the preview, and spelling and grammar will need a per-document language.
@@ -216,6 +222,7 @@ settings, stylesheet and (soon) components (see Components below). Each one is a
 <app data>/environments/lecture/
   settings.json   overrides on top of the global settings.json
   editor.css      applied after the global editor.css
+  preview.css     applied after the global preview.css
   components/     replaces global components of the same name
 ```
 
@@ -337,13 +344,52 @@ The logic that decides things is pure and tested in `shared/components/Component
 `baseExtensions`, before the KeybindingService's keymap, so that while a menu is open
 its keys (Enter, arrows, Escape) take precedence.
 
-**Still to do:** the preview will call the expander.
+In the preview, `PreviewPage` runs the expander with `MarkdownItRenderer` on every
+update, and puts the components' `<style>` blocks in the `components` cascade layer.
 
-## User stylesheet
+## Preview
 
-`editor.css` sits next to `settings.json`, is created on first launch with a guide to
-the available classes and variables, and reloads live. All of the app's CSS is in the
-`app` cascade layer and `editor.css` is unlayered, so user rules always win. CodeMirror's
+"Open Preview" (Cmd+Shift+V, `markdown.showPreview`) opens the document's preview in
+a window of its own, beside the document (`previewBounds`: right, else left, else
+cascaded). From the preview, the same shortcut returns to the document. "Open Preview
+to the Side" (Cmd+K V, `markdown.showPreviewToSide`) opens it if needed, then splits
+the document's screen in the middle: the document on the left, the preview on the
+right, both at full height (`sideBySideBounds`), taking them out of full screen first.
+The preview is owned by its `DocumentWindow`: one per document, closed with it.
+
+**Data flow.** Main asks the editor for its text (`document:getText`), opens the
+`PreviewWindow` with it, and sets `previewOpen` in the window state. From then on,
+the editor's `PreviewSync` sends the text after each pause in typing
+(`preview:setText`), and main passes it on. Nothing is sent while no preview is open.
+The preview page renders it itself (components, then markdown-it), so typing never
+waits for rendering. Stylesheets, components and the environment come from the
+document's `WindowEnvironment`, which the `PreviewWindow` follows.
+
+**Its own page and contract.** `preview.html` is a second entry of the renderer
+bundle, with no CodeMirror or React. It speaks `PreviewApi` / `PreviewEvents`
+(`shared/ipc/contract.ts`), not the editor's channels: `IpcRouter.handlePreview`
+receives its messages with the `PreviewWindow` that sent them.
+
+**Commands from the preview.** Menu commands carry both the document (`window`) and
+the window they were given in (`surface`). Commands about the window itself (Close
+Window, Developer Tools) act on the surface; renderer commands (Undo, Find...) are
+not forwarded from the preview, because they would act on the editor out of sight.
+
+**Safety.** The document's raw HTML is shown as is, so the page's
+Content-Security-Policy allows no script but the page's own (no inline scripts, no
+event handler attributes). Web links open in the browser.
+
+**Not yet:** relative images (`![](figure.png)`) do not load, because the page is not
+served from the document's folder; scrolling does not follow the editor.
+
+## User stylesheets
+
+`editor.css` and `preview.css` sit next to `settings.json`, are created on first
+launch with a guide to the available classes and variables, and reload live. Each
+environment can add its own of each. All of the app's CSS is in the `app` cascade
+layer and the user's sheets are unlayered, so user rules always win. In the preview,
+component `<style>` blocks sit in a `components` layer between the two: a component
+can restyle the built-in look, and `preview.css` can restyle a component. CodeMirror's
 own parts (cursor, selection, find bar) are styled in `editor/theme.ts` from CSS
 variables, so users restyle them by setting variables. Token classes (`tok-heading1`,
 `tok-link`...) come from `editor/highlighting.ts` and are a public API: rename with care.

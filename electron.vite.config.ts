@@ -19,6 +19,15 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
-    plugins: [react()]
+    plugins: [react()],
+    build: {
+      rollupOptions: {
+        // One entry per page: the editor window and the preview window.
+        input: {
+          index: resolve('src/renderer/index.html'),
+          preview: resolve('src/renderer/preview.html')
+        }
+      }
+    }
   }
 })

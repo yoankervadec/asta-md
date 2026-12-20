@@ -2,7 +2,11 @@ import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isValidEnvironmentName } from '@shared/environments/environments'
 import { Environment } from './Environment'
-import { ENVIRONMENT_CSS_TEMPLATE, environmentSettingsTemplate } from './templates'
+import {
+  ENVIRONMENT_CSS_TEMPLATE,
+  ENVIRONMENT_PREVIEW_CSS_TEMPLATE,
+  environmentSettingsTemplate
+} from './templates'
 
 /**
  * The environments folder (next to settings.json): one subfolder per environment.
@@ -48,7 +52,12 @@ export class EnvironmentService {
       writeFile(join(directory, 'settings.json'), environmentSettingsTemplate(name), {
         flag: 'wx'
       }).catch(keep),
-      writeFile(join(directory, 'editor.css'), ENVIRONMENT_CSS_TEMPLATE, { flag: 'wx' }).catch(keep)
+      writeFile(join(directory, 'editor.css'), ENVIRONMENT_CSS_TEMPLATE, { flag: 'wx' }).catch(
+        keep
+      ),
+      writeFile(join(directory, 'preview.css'), ENVIRONMENT_PREVIEW_CSS_TEMPLATE, {
+        flag: 'wx'
+      }).catch(keep)
     ])
     return this.loaded.get(name) ?? this.load(name)
   }
