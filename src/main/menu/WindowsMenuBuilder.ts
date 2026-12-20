@@ -20,7 +20,8 @@ export class WindowsMenuBuilder extends MenuBuilder {
       this.editMenu(),
       this.selectionMenu(),
       this.viewMenu(),
-      { label: 'Window', submenu: [this.moveAndResizeMenu()] }
+      { label: 'Window', submenu: [this.moveAndResizeMenu()] },
+      { label: 'Help', submenu: [this.command('showKeyboardShortcuts')] }
     ]
   }
 }

@@ -17,6 +17,7 @@ import { DocumentSession } from '../document/DocumentSession'
 import { baseExtensions } from '../editor/baseExtensions'
 import { ComponentAssist } from '../editor/ComponentAssist'
 import { EditorController } from '../editor/EditorController'
+import { EditorLanguage } from '../editor/EditorLanguage'
 import { EditorOptions } from '../editor/EditorOptions'
 import { EditorStatus } from '../editor/EditorStatus'
 import { foldFrontMatter } from '../editor/frontMatter'
@@ -27,6 +28,7 @@ import { KeybindingService } from '../keybindings/KeybindingService'
 import { PreviewSync } from '../preview/PreviewSync'
 import { AppearanceController } from '../settings/AppearanceController'
 import { SettingsStore } from '../settings/SettingsStore'
+import { ShortcutSheet } from '../shortcuts/ShortcutSheet'
 import { UserStyleController } from '../settings/UserStyleController'
 import { WindowStateStore } from '../window/WindowStateStore'
 import { WorkbenchLayout } from './WorkbenchLayout'
@@ -47,6 +49,8 @@ export class Workbench {
   readonly components: ComponentStore
   readonly componentAssist: ComponentAssist
   readonly editorOptions: EditorOptions
+  /** Markdown, JSON or CSS, from the file name. */
+  readonly language: EditorLanguage
   readonly editor: EditorController
   readonly editorStatus: EditorStatus
   readonly document: DocumentSession
@@ -55,6 +59,7 @@ export class Workbench {
   readonly window: WindowStateStore
   readonly layout: WorkbenchLayout
   readonly commandBar: CommandBar
+  readonly shortcutSheet: ShortcutSheet
   readonly appearance: AppearanceController
   readonly userStyles: UserStyleController
   readonly previewSync: PreviewSync
@@ -84,32 +89,40 @@ export class Workbench {
     this.keybindingResolver = new KeybindingResolver(DEFAULT_KEYBINDINGS, this.os)
     this.editorOptions = new EditorOptions(this.settings)
     this.editorStatus = new EditorStatus(initial.document.content)
+    // Components are written in Markdown documents only.
+    this.language = new EditorLanguage(initial.document.filePath, this.componentAssist.extension())
     this.editor = new EditorController(initial.document.content, [
       ...baseExtensions(),
+      this.language.extension(),
       this.editorOptions.extension(),
       this.editorStatus.extension(),
-      this.componentAssist.extension(),
       this.keybindings.extension()
     ])
     this.editorOptions.attach(this.editor)
+    this.language.attach(this.editor)
     this.componentAssist.attach(this.editor)
     this.foldFrontMatterIfWanted()
     this.document = new DocumentSession(bridge, this.editor, initial.document)
+    // Save As under another extension changes the language.
+    this.document.subscribe(() => this.language.setPath(this.document.current.filePath))
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
     this.appearance = new AppearanceController(this.settings, this.environment)
     this.formatter = new DocumentFormatter(this.editor)
     this.previewSync = new PreviewSync(bridge, this.editor, this.window)
     this.commandBar = new CommandBar(this.commands, this.editor, this.keybindingResolver)
+    this.shortcutSheet = new ShortcutSheet(this.editor, this.keybindingResolver)
     this.document.addSaveParticipant(() => {
-      if (this.settings.current['editor.formatOnSave']) this.formatter.format()
+      if (this.language.isMarkdown && this.settings.current['editor.formatOnSave']) {
+        this.formatter.format()
+      }
     })
 
     this.registerContextKeys()
     this.registerCommands([
       new DocumentCommands(this.document),
       new EditorCommands(this.editor, this.editorOptions),
-      new FormatCommands(this.formatter),
-      new ViewCommands(this.commandBar, this.layout),
+      new FormatCommands(this.formatter, this.language),
+      new ViewCommands(this.commandBar, this.layout, this.shortcutSheet),
       new RecentFileCommands(bridge, this.commandBar),
       new EnvironmentCommands(this.environment, this.document, this.commandBar),
       new ComponentCommands(
@@ -136,6 +149,7 @@ export class Workbench {
   private replaceDocument(document: DocumentContent): void {
     this.editor.replaceDocument(document.content)
     this.editorOptions.refresh()
+    this.language.reset(document.filePath)
     this.foldFrontMatterIfWanted()
     this.editorStatus.reset(this.editor.state)
     this.document.reset(document)
@@ -143,7 +157,7 @@ export class Workbench {
   }
 
   private foldFrontMatterIfWanted(): void {
-    if (!this.settings.current['editor.foldFrontMatter']) return
+    if (!this.language.isMarkdown || !this.settings.current['editor.foldFrontMatter']) return
     const fold = foldFrontMatter(this.editor.state)
     if (fold) this.editor.apply(fold)
   }
@@ -151,6 +165,7 @@ export class Workbench {
   /** Facts available to keybinding `when` clauses. */
   private registerContextKeys(): void {
     const keys = this.contextKeys
+    keys.register('editorLangId', () => this.language.id)
     keys.register('editorTextFocus', () => this.editor.hasFocus)
     keys.register('editorHasSelection', () => !this.editor.state.selection.main.empty)
     keys.register(

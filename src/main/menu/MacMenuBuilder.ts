@@ -11,7 +11,7 @@ export class MacMenuBuilder extends MenuBuilder {
       // Format and the rest will be added here in later phases.
       this.viewMenu(),
       this.windowMenu(),
-      { role: 'help', submenu: [] }
+      { role: 'help', submenu: [this.command('showKeyboardShortcuts')] }
     ]
   }
 

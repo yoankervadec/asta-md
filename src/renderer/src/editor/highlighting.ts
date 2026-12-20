@@ -46,8 +46,11 @@ const tokenClasses = tagHighlighter([
   { tag: t.meta, class: 'tok-meta' },
   { tag: t.keyword, class: 'tok-keyword' },
   { tag: [t.string, t.regexp], class: 'tok-string' },
-  { tag: t.number, class: 'tok-number' },
-  { tag: [t.bool, t.atom, t.null], class: 'tok-atom' },
+  // CSS units (px, em) belong with their number; colours (#fff) are values.
+  { tag: [t.number, t.unit], class: 'tok-number' },
+  { tag: [t.bool, t.atom, t.null, t.color], class: 'tok-atom' },
+  // CSS's !important.
+  { tag: t.modifier, class: 'tok-keyword' },
   { tag: t.variableName, class: 'tok-variable' },
   { tag: t.function(t.variableName), class: 'tok-function' },
   { tag: t.propertyName, class: 'tok-property' },

@@ -23,6 +23,9 @@ export interface KeybindingRule {
  * Plain cursor movement and deletion (arrows, Option/Cmd+arrows, Option+Backspace...)
  * are not listed: CodeMirror's standard keymap already does what macOS and VS Code do.
  */
+/** Tables and lists are Markdown's: in JSON or CSS, their keys keep their usual meaning. */
+const MARKDOWN = 'editorLangId == markdown'
+
 export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   // File
   { key: 'ctrl+n', mac: 'cmd+n', command: Commands.newFile.id },
@@ -61,14 +64,14 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
 
   // Tables: listed after Tab/Shift+Tab so they are tried first. Outside a table
   // they decline the key, which then indents, outdents or inserts a newline.
-  { key: 'tab', command: Commands.tableNextCell.id },
-  { key: 'shift+tab', command: Commands.tablePreviousCell.id },
-  { key: 'enter', command: Commands.tableNewRow.id },
+  { key: 'tab', command: Commands.tableNextCell.id, when: MARKDOWN },
+  { key: 'shift+tab', command: Commands.tablePreviousCell.id, when: MARKDOWN },
+  { key: 'enter', command: Commands.tableNewRow.id, when: MARKDOWN },
 
   // Lists: at the start of a list item (in its marker or right after it), Tab and
   // Shift+Tab nest and unnest the item. Elsewhere they decline the key.
-  { key: 'tab', command: Commands.listIndent.id },
-  { key: 'shift+tab', command: Commands.listOutdent.id },
+  { key: 'tab', command: Commands.listIndent.id, when: MARKDOWN },
+  { key: 'shift+tab', command: Commands.listOutdent.id, when: MARKDOWN },
 
   // Selection and cursors
   { key: 'ctrl+l', mac: 'cmd+l', command: Commands.expandLineSelection.id },
@@ -91,6 +94,7 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   // View
   { key: 'ctrl+shift+p', mac: 'cmd+shift+p', command: Commands.showCommands.id },
   { key: 'f1', command: Commands.showCommands.id },
+  { key: 'ctrl+k ctrl+r', mac: 'cmd+k cmd+r', command: Commands.showKeyboardShortcuts.id },
   { key: 'alt+z', command: Commands.toggleWordWrap.id },
   { key: 'ctrl+shift+i', mac: 'alt+cmd+i', command: Commands.toggleDevTools.id },
   { key: 'ctrl+shift+v', mac: 'cmd+shift+v', command: Commands.showPreview.id },

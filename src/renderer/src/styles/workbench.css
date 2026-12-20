@@ -481,4 +481,124 @@
     padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
     color: var(--muted);
   }
+
+  /* -------------------------------------------------------- Shortcut sheet */
+
+  /* Covers the window below the title bar (which stays draggable). */
+  .shortcut-sheet {
+    position: fixed;
+    inset: var(--title-bar-height) 0 0;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: calc(12px * var(--ui-scale));
+    background: rgb(0 0 0 / 6%);
+    animation: shortcut-sheet-fade 120ms ease-out;
+  }
+
+  @keyframes shortcut-sheet-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .shortcut-sheet__panel {
+    display: flex;
+    flex-direction: column;
+    width: min(760px * var(--ui-scale), 100%);
+    max-height: 100%;
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: calc(10px * var(--ui-scale));
+    box-shadow: var(--shadow);
+    color: var(--foreground);
+    font-size: calc(12.5px * var(--ui-scale));
+    animation: command-bar-in 140ms ease-out;
+  }
+
+  .shortcut-sheet__input {
+    flex: none;
+    height: calc(38px * var(--ui-scale));
+    padding: 0 calc(14px * var(--ui-scale));
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: calc(13px * var(--ui-scale));
+  }
+
+  .shortcut-sheet__input::placeholder {
+    color: var(--muted);
+  }
+
+  /* As many columns as fit; a category never splits across two. */
+  .shortcut-sheet__groups {
+    overflow-y: auto;
+    padding: calc(10px * var(--ui-scale)) calc(14px * var(--ui-scale));
+    column-width: calc(300px * var(--ui-scale));
+    column-gap: calc(28px * var(--ui-scale));
+  }
+
+  .shortcut-sheet__group {
+    break-inside: avoid;
+    padding-bottom: calc(12px * var(--ui-scale));
+  }
+
+  .shortcut-sheet__category {
+    margin: 0 0 calc(4px * var(--ui-scale));
+    font-size: calc(11px * var(--ui-scale));
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .shortcut-sheet__group dl {
+    margin: 0;
+  }
+
+  .shortcut-sheet__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(12px * var(--ui-scale));
+    padding: calc(3px * var(--ui-scale)) 0;
+  }
+
+  .shortcut-sheet__row dt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shortcut-sheet__row dd {
+    flex: none;
+    display: flex;
+    gap: calc(4px * var(--ui-scale));
+    margin: 0;
+  }
+
+  .shortcut-sheet__row kbd {
+    padding: 0 calc(5px * var(--ui-scale));
+    border: 1px solid var(--border);
+    border-radius: calc(4px * var(--ui-scale));
+    font: inherit;
+    font-size: calc(11px * var(--ui-scale));
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .shortcut-sheet__match {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .shortcut-sheet__empty {
+    margin: 0;
+    color: var(--muted);
+  }
 }

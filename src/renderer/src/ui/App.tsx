@@ -1,6 +1,7 @@
 import { useWorkbench } from '../app/WorkbenchContext'
 import { useStore } from '../base/Store'
 import { EditorHost } from './components/EditorHost'
+import { ShortcutSheetView } from './components/ShortcutSheetView'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
 import { useWindowFocused } from './hooks/useWindowFocused'
@@ -17,6 +18,7 @@ export function App(): React.JSX.Element {
       <EditorHost />
       {/* The command bar lives in the status bar, so it appears even when hidden. */}
       {(statusBarVisible || commandBarOpen) && <StatusBar />}
+      <ShortcutSheetView />
     </div>
   )
 }

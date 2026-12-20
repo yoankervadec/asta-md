@@ -9,6 +9,7 @@ import type {
   SaveResult,
   WindowState
 } from '@shared/ipc/contract'
+import { languageForPath, type LanguageId } from '@shared/languages/documentLanguage'
 import { uiScale } from '@shared/settings/fontSize'
 import type { Settings } from '@shared/settings/schema'
 import type { TextFileService } from '../documents/TextFileService'
@@ -172,6 +173,11 @@ export class DocumentWindow implements AppWindow {
     return this.filePath ? basename(this.filePath) : this.untitledName
   }
 
+  /** Markdown, JSON or CSS, from the file name. Only Markdown has a preview. */
+  get language(): LanguageId {
+    return languageForPath(this.filePath)
+  }
+
   get isDirty(): boolean {
     return this.dirty
   }
@@ -254,8 +260,10 @@ export class DocumentWindow implements AppWindow {
   /**
    * Opens the preview beside the document, with the text as it is now, or
    * brings it to the front when it is already open.
+   * Only Markdown documents have one.
    */
   async showPreview(): Promise<void> {
+    if (this.language !== 'markdown') return
     if (this.previewWindow) this.previewWindow.focus()
     else await this.openPreview()
   }
@@ -264,9 +272,10 @@ export class DocumentWindow implements AppWindow {
    * Opens the preview if needed, then gives the document the left half of its
    * screen and the preview the right half, both at full height. The document
    * keeps the focus, to go on typing. A preview opened here opens in its place,
-   * rather than beside the document and then moved.
+   * rather than beside the document and then moved. Markdown documents only.
    */
   async showPreviewToSide(): Promise<void> {
+    if (this.language !== 'markdown') return
     const arranger = this.deps.arranger
     const bounds = sideBySideBounds(arranger.workAreaOf(this.browserWindow))
     const preview = await this.openPreview(bounds.preview)
@@ -360,6 +369,7 @@ export class DocumentWindow implements AppWindow {
     this.renderer.emit('document:replaced', { ...this.info, content })
     this.previewWindow?.setDocument(this.info)
     this.previewWindow?.setText(content)
+    this.closePreviewUnlessMarkdown()
     this.didChangePath.fire({ oldPath, newPath: filePath })
     return true
   }
@@ -381,8 +391,14 @@ export class DocumentWindow implements AppWindow {
     this.filePath = newPath
     this.updateRepresentation()
     this.previewWindow?.setDocument(this.info)
+    this.closePreviewUnlessMarkdown()
     void this.environment.setFilePath(newPath)
     this.didChangePath.fire({ oldPath, newPath })
+  }
+
+  /** A document no longer in Markdown (Save As style.css) has nothing to preview. */
+  private closePreviewUnlessMarkdown(): void {
+    if (this.language !== 'markdown') this.previewWindow?.close()
   }
 
   private applySettings(settings: Settings): void {
