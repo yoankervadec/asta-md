@@ -174,10 +174,10 @@ findings into the sections below.
    ("Intro > Setup"), from the syntax tree (`documentHeadings`, `headingAt`). A click
    on it opens Go to Heading, preselected. Shortened from the left when too long;
    follows `workbench.statusBar.visible`.
-5. **Fold to level.** Commands "Fold Level 1" ... "Fold Level 6", "Fold All", "Unfold
+5. **Fold to level.** Done (`editor/folding.ts`). Commands "Fold Level 1" ... "Fold Level 6", "Fold All", "Unfold
    All" (VS Code ids: `editor.foldLevel1`..., `editor.foldAll`, `editor.unfoldAll`),
    with VS Code's Cmd+K Cmd+1... chords where free. Uses the heading folds of
-   `editor/folding.ts`; the cursor's section stays open.
+   `editor/folding.ts`; a cursor a fold would hide moves to its heading.
 6. **Task lists.** `- [ ]` and `- [x]` render as checkboxes in the preview (a
    markdown-it plugin or rule), and in exports, disabled there. A click in the
    preview sends its source line (as `preview:revealInEditor` does) and the editor

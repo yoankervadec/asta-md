@@ -26,6 +26,7 @@ import {
   toggleCommentInside
 } from '../editor/editingCommands'
 import type { EditorController } from '../editor/EditorController'
+import { foldHeadingLevel } from '../editor/folding'
 import type { EditorOptions } from '../editor/EditorOptions'
 import { listIndent, listOutdent } from '../editor/listCommands'
 import { tableNewRow, tableNextCell, tablePreviousCell } from '../editor/tableCommands'
@@ -68,6 +69,12 @@ const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
   unfold: unfoldCode,
   foldAll,
   unfoldAll,
+  foldLevel1: foldHeadingLevel(1),
+  foldLevel2: foldHeadingLevel(2),
+  foldLevel3: foldHeadingLevel(3),
+  foldLevel4: foldHeadingLevel(4),
+  foldLevel5: foldHeadingLevel(5),
+  foldLevel6: foldHeadingLevel(6),
 
   tableNextCell,
   tablePreviousCell,

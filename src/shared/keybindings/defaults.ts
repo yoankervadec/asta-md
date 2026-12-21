@@ -90,6 +90,12 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'ctrl+shift+]', mac: 'alt+cmd+]', command: Commands.unfold.id },
   { key: 'ctrl+k ctrl+0', mac: 'cmd+k cmd+0', command: Commands.foldAll.id },
   { key: 'ctrl+k ctrl+j', mac: 'cmd+k cmd+j', command: Commands.unfoldAll.id },
+  { key: 'ctrl+k ctrl+1', mac: 'cmd+k cmd+1', command: Commands.foldLevel1.id },
+  { key: 'ctrl+k ctrl+2', mac: 'cmd+k cmd+2', command: Commands.foldLevel2.id },
+  { key: 'ctrl+k ctrl+3', mac: 'cmd+k cmd+3', command: Commands.foldLevel3.id },
+  { key: 'ctrl+k ctrl+4', mac: 'cmd+k cmd+4', command: Commands.foldLevel4.id },
+  { key: 'ctrl+k ctrl+5', mac: 'cmd+k cmd+5', command: Commands.foldLevel5.id },
+  { key: 'ctrl+k ctrl+6', mac: 'cmd+k cmd+6', command: Commands.foldLevel6.id },
 
   // View
   { key: 'ctrl+shift+p', mac: 'cmd+shift+p', command: Commands.showCommands.id },

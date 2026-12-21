@@ -170,7 +170,14 @@ export abstract class MenuBuilder {
             this.command('unfold'),
             // Two-step shortcuts (Cmd+K Cmd+0) cannot be shown in native menus.
             this.command('foldAll'),
-            this.command('unfoldAll')
+            this.command('unfoldAll'),
+            this.separator,
+            this.command('foldLevel1'),
+            this.command('foldLevel2'),
+            this.command('foldLevel3'),
+            this.command('foldLevel4'),
+            this.command('foldLevel5'),
+            this.command('foldLevel6')
           ]
         },
         this.separator,

@@ -172,6 +172,12 @@ export const Commands = defineCommands({
   unfold: { id: 'editor.unfold', title: 'Unfold', category: 'View' },
   foldAll: { id: 'editor.foldAll', title: 'Fold All', category: 'View' },
   unfoldAll: { id: 'editor.unfoldAll', title: 'Unfold All', category: 'View' },
+  foldLevel1: { id: 'editor.foldLevel1', title: 'Fold Level 1', category: 'View' },
+  foldLevel2: { id: 'editor.foldLevel2', title: 'Fold Level 2', category: 'View' },
+  foldLevel3: { id: 'editor.foldLevel3', title: 'Fold Level 3', category: 'View' },
+  foldLevel4: { id: 'editor.foldLevel4', title: 'Fold Level 4', category: 'View' },
+  foldLevel5: { id: 'editor.foldLevel5', title: 'Fold Level 5', category: 'View' },
+  foldLevel6: { id: 'editor.foldLevel6', title: 'Fold Level 6', category: 'View' },
 
   // View / window
   showCommands: {
