@@ -53,6 +53,11 @@ export class WindowManager implements WindowLookup {
     return [...this.windows]
   }
 
+  /** The window showing this file, if one is open. */
+  withPath(rawPath: string): DocumentWindow | undefined {
+    return this.byPath.get(resolve(rawPath))
+  }
+
   /** The document of the focused window, be it the document's window or its preview. */
   focused(): DocumentWindow | undefined {
     return this.focusedTarget()?.document

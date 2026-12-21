@@ -9,6 +9,7 @@ import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import { CommandService, type CommandContribution } from '../commands/CommandService'
 import { FileCommands } from '../commands/FileCommands'
 import { FontSizeCommands } from '../commands/FontSizeCommands'
+import { HelpCommands } from '../commands/HelpCommands'
 import { PreviewCommands } from '../commands/PreviewCommands'
 import { SettingsCommands } from '../commands/SettingsCommands'
 import { WindowCommands } from '../commands/WindowCommands'
@@ -36,6 +37,9 @@ import type { DocumentWindow } from '../windows/DocumentWindow'
 import { WindowArranger } from '../windows/WindowArranger'
 import { WindowManager } from '../windows/WindowManager'
 import { WindowSession } from '../windows/WindowSession'
+import { WelcomeTour } from '../welcome/WelcomeTour'
+import welcomeDocument from '../../../resources/welcome/Welcome.md?asset'
+import appIcon from '../../../resources/icon.png?asset'
 import { filesFromArgv } from './CommandLine'
 
 const APP_ID = 'md.asta.app'
@@ -167,7 +171,11 @@ export class AstaApp {
       new SettingsCommands(this.windows, this.settings, this.styles),
       new FontSizeCommands(this.windows, this.settings),
       new EnvironmentCommands(this.windows, this.environments),
-      new ComponentCommands(this.components)
+      new ComponentCommands(this.components),
+      new HelpCommands(
+        this.windows,
+        new WelcomeTour(join(userData, 'welcome'), welcomeDocument, [appIcon])
+      )
     ])
     this.installMenu()
 

@@ -264,6 +264,11 @@ export const Commands = defineCommands({
     title: 'Status Bar',
     category: 'View'
   },
+  showWelcome: {
+    id: 'workbench.action.showWelcomePage',
+    title: 'Welcome',
+    category: 'Help'
+  },
   showKeyboardShortcuts: {
     id: 'workbench.action.keybindingsReference',
     title: 'Keyboard Shortcuts',

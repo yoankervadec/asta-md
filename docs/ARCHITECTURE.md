@@ -60,6 +60,7 @@ src/
     state/         AppStateStore (state.json: what the app remembers, not settings),
                    RecentFiles
     styles/        UserStyleService (editor.css, preview.css), templates
+    welcome/       WelcomeTour (Help: Welcome: a fresh copy of the shipped tour)
     protocols/     DocumentResourceProtocol (serves images from disk to the preview)
   preload/    Exposes the typed bridge as `window.asta`; generic, rarely changes
   renderer/   The pages: the editor window (CodeMirror and React, entry main.tsx) and
@@ -758,6 +759,16 @@ Font size commands do this when only one document window is open. With several, 
 set a per-window value instead (`WindowEnvironment.setWindowOverride`), the layer on
 top of global and environment settings. It lasts until the window closes, or until
 the same key changes in a settings file.
+
+## The welcome tour
+
+`resources/welcome/Welcome.md` is a tour of every feature, written to be read in
+Asta with the preview open. "Help: Welcome" (`workbench.action.showWelcomePage`)
+copies it, with the image it shows, into `welcome/` beside `settings.json`
+(`WelcomeTour`) and opens the copy: the shipped file is inside the signed app, and
+the tour asks to be edited. Each run starts from a fresh copy, unless the copy is
+open already, which comes to the front as it is. Its links assume that place
+(`../settings.json`). A new feature gets a section there.
 
 ## What the app remembers
 
