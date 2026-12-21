@@ -1,7 +1,7 @@
 {
   "name": "asta-md",
   "productName": "Asta",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A bare, keyboard-driven Markdown editor for taking notes.",
   "main": "./out/main/index.js",
   "author": "Yoan Kervadec",
