@@ -2,7 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { frontMatterSyntax } from './frontMatter'
-import { documentHeadings, headingAt, headingForAnchor, plainText } from './outline'
+import { documentHeadings, headingAt, headingForAnchor } from './outline'
 
 function state(doc: string): EditorState {
   return EditorState.create({
@@ -37,18 +37,6 @@ describe('documentHeadings', () => {
   it('gives the position of the heading', () => {
     const doc = 'intro\n\n## Title'
     expect(documentHeadings(state(doc))[0].from).toBe(doc.indexOf('##'))
-  })
-})
-
-describe('plainText', () => {
-  it('drops inline markup', () => {
-    expect(plainText('A **bold** [link](u) and `code` <b>tag</b> \\*star')).toBe(
-      'A bold link and code tag *star'
-    )
-  })
-
-  it('keeps a lone star or underscore', () => {
-    expect(plainText('2 * 3 and snake_case')).toBe('2 * 3 and snake_case')
   })
 })
 

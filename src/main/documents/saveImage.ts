@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { ImageFile } from '@shared/ipc/contract'
+import { encodeLinkPath } from '@shared/links/linkDestination'
 
 /** Extensions for the image types a clipboard or a drop gives. */
 const EXTENSIONS: Record<string, string> = {
@@ -40,7 +41,7 @@ export async function saveImage(
     try {
       // "wx": fails if the file exists, so two pastes never take the same name.
       await writeFile(path, image.data, { flag: 'wx' })
-      return linkPath(relative(documentFolder, path))
+      return encodeLinkPath(relative(documentFolder, path).split(sep).join('/'))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
@@ -65,9 +66,4 @@ function timestamp(date: Date): string {
     `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}-` +
     `${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}`
   )
-}
-
-/** A relative file path as a link destination: "/" separators, each part encoded. */
-function linkPath(path: string): string {
-  return path.split(sep).map(encodeURIComponent).join('/')
 }

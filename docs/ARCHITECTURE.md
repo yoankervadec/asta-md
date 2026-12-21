@@ -13,8 +13,10 @@ src/
                    each line is), format/ (MarkdownFormatter and its passes),
                    table/ (MarkdownTable model, TableEditor for Tab/Enter editing),
                    list/ (ListEditor: Tab/Shift+Tab nest and unnest list items),
-                   headingSlug (GitHub-style heading anchors)
-    links/         LinkTarget: where a link goes (a heading, the web, a file)
+                   headingSlug (GitHub-style heading anchors), headings (a text's
+                   headings and their anchors, outside the editor)
+    links/         LinkTarget: where a link goes (a heading, the web, a file);
+                   linkDestination (the destination being typed, path encoding)
     text/          TextDiff (text -> minimal edits), displayWidth, LineIndex (offset -> line)
     languages/     documentLanguage: a document's language (Markdown, JSON, CSS) from its
                    file name
@@ -42,7 +44,8 @@ src/
     platform/      Platform interface + Mac / Windows implementations
     ipc/           IpcRouter (renderer -> main), RendererConnection (main -> renderer)
     documents/     TextFileService (atomic writes), saveImage (pasted and dropped images)
-    links/         LinkOpener (follows a document's links: browser, Asta, other apps)
+    links/         LinkOpener (follows a document's links: browser, Asta, other apps),
+                   linkSuggestions (files to link to, another file's headings)
     export/        DocumentExporter (Export as HTML and PDF), ExportPage (the preview
                    page, hidden, rendering a document once for export)
     files/         WatchedTextFile (user files created from a template, reloaded live)
@@ -72,7 +75,8 @@ src/
                    EditorLanguage (the document's language, in a Compartment),
                    EditorScroller (where the editor is scrolled to, as a line, and
                    following the preview), outline (headings), reveal (taking the
-                   cursor somewhere), links + LinkFollower (Cmd+click), ImagePaster,
+                   cursor somewhere), links + LinkFollower (Cmd+click), LinkAssist
+                   (suggestions in a link's destination), ImagePaster,
                    writingModes (typewriter, focus), wordCount (prose only)
     shortcuts/     ShortcutCatalog (every shortcut, by category, filtered),
                    ShortcutSheet (the Keyboard Shortcuts overlay)
@@ -140,6 +144,54 @@ will remove:
   considered and left out.
 - On macOS, Electron gives no suggestions with the misspelled word; the context menu
   asks the page's `webFrame.getWordSuggestions` instead.
+
+### Temporary plan
+
+UI and UX work, one branch per phase, built in this order. Each phase is tested in
+`npm run dev` before it is merged. Delete this plan once it is done, moving lasting
+findings into the sections below.
+
+1. **Link suggestions.** After `](` (and in a reference definition), suggest files
+   from the document's folder and below, by relative path, images too for `![](`;
+   after `#`, the target's headings (the document's own for `](#`, another
+   Markdown file's for `](file.md#`), with the same slugs as the preview
+   (`HeadingSlugger`). A CodeMirror completion source beside `componentAssist`;
+   main lists files and reads headings (new `MainApi` messages), skipping hidden
+   folders and capping the count. Paths with spaces are percent-encoded, as
+   `saveImage` writes them.
+2. **Local history.** Each save keeps a copy of the text, by document, in the user
+   data folder (`history/`, one folder per file path, named by date). "Restore
+   Earlier Version..." lists them in the command bar (date, size, first changed
+   line) and replaces the editor's text with the one chosen, as one undoable edit,
+   without saving. Old copies are pruned (setting for how many days; identical
+   texts are not kept twice). Survives a rename through Save As? Decide.
+3. **Autosave.** Settings `files.autoSave` (`off`, `afterDelay`, `onFocusChange`) and
+   `files.autoSaveDelay` (ms), as VS Code names them. Never for a document never
+   saved; a failed autosave says so once, without a dialog for every attempt. Works
+   with local history (no copy per autosave: one per pause, or per focus change).
+4. **Current section in the status bar.** The headings above the cursor, as a trail
+   ("Intro > Setup"), from the syntax tree (`documentHeadings`, `headingAt`). A click
+   on it opens Go to Heading, preselected. Shortened from the left when too long;
+   follows `workbench.statusBar.visible`.
+5. **Fold to level.** Commands "Fold Level 1" ... "Fold Level 6", "Fold All", "Unfold
+   All" (VS Code ids: `editor.foldLevel1`..., `editor.foldAll`, `editor.unfoldAll`),
+   with VS Code's Cmd+K Cmd+1... chords where free. Uses the heading folds of
+   `editor/folding.ts`; the cursor's section stays open.
+6. **Task lists.** `- [ ]` and `- [x]` render as checkboxes in the preview (a
+   markdown-it plugin or rule), and in exports, disabled there. A click in the
+   preview sends its source line (as `preview:revealInEditor` does) and the editor
+   toggles the box in the text, as one undoable edit, without moving the cursor.
+7. **Copy as rich text.** "Copy as Rich Text" copies the selection, or the whole
+   document without one, as HTML and plain text together, for email and word
+   processors: the preview's renderer and components, code highlighted, images
+   embedded (as Export), styles reduced to what those apps keep (inline, simple).
+8. **Footnotes, math and diagrams in the preview.** markdown-it plugins for
+   footnotes (`[^1]`), math (`$...$`, `$$...$$`, KaTeX) and Mermaid diagrams
+   (` ```mermaid `). Check each against the scroll sync's line markers, the
+   incremental update (`matchEnds`), and Export: KaTeX's fonts are loaded by CSS
+   `url()`, which an export would have to embed; Mermaid renders asynchronously,
+   which the export page must wait for, like code parsers. The editor could
+   highlight math as code. Decide whether each is a setting.
 
 ## Principles
 

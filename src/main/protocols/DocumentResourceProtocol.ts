@@ -79,6 +79,11 @@ function imageTypeOf(path: string): string | undefined {
   return IMAGE_TYPES.get(extname(path).toLowerCase())
 }
 
+/** Whether a file is an image the preview can show, by its extension. */
+export function isImagePath(path: string): boolean {
+  return imageTypeOf(path) !== undefined
+}
+
 /** The file an `asta-resource:` URL names; null if it names none. */
 export function filePathOf(resourceUrl: string): string | null {
   try {

@@ -1,6 +1,6 @@
 import { BrowserWindow, Menu, app } from 'electron'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { Commands } from '@shared/commands/commands'
 import { isValidEnvironmentName } from '@shared/environments/environments'
@@ -23,6 +23,7 @@ import { EnvironmentService } from '../environments/EnvironmentService'
 import { setFolderEnvironment } from '../environments/folderEnvironment'
 import { IpcRouter } from '../ipc/IpcRouter'
 import { LinkOpener } from '../links/LinkOpener'
+import { listLinkableFiles, readLinkHeadings } from '../links/linkSuggestions'
 import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol, readImageAsDataUrl } from '../protocols/DocumentResourceProtocol'
@@ -246,6 +247,13 @@ export class AstaApp {
     router.handle('recent:open', (window, path) => this.windows.openInWindow(window, path))
     const links = new LinkOpener({ openFile: (path) => this.windows.openFile(path) })
     router.handle('link:open', (window, href) => links.open(href, window))
+    router.handle('links:listFiles', (window) =>
+      window.path ? listLinkableFiles(dirname(window.path), window.path) : []
+    )
+    router.handle('links:headings', (window, path) => {
+      if (isAbsolute(path)) return readLinkHeadings(path)
+      return window.path ? readLinkHeadings(resolve(dirname(window.path), path)) : null
+    })
     router.handle('image:save', (window, image) => window.saveImage(image))
     router.handlePreview('preview:openLink', async (preview, href) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document

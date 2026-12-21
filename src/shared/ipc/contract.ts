@@ -73,6 +73,23 @@ export interface ImageFile {
   readonly data: Uint8Array
 }
 
+/** A file a document can link to, for link suggestions. */
+export interface LinkableFile {
+  /** Relative to the document's folder, with "/" separators; not encoded. */
+  readonly path: string
+  readonly kind: 'markdown' | 'image' | 'other'
+}
+
+/** A heading of another Markdown file, for link suggestions ("file.md#anchor"). */
+export interface LinkHeading {
+  /** 1 to 6. */
+  readonly level: number
+  /** As a reader sees it, without its marks. */
+  readonly text: string
+  /** Its anchor, as the preview makes it. */
+  readonly anchor: string
+}
+
 /** A place in the document's text, picked in its preview. */
 export interface SourceTarget {
   /** 0-based document line. */
@@ -207,6 +224,16 @@ export interface MainApi {
    * the document. Links to its own headings are followed by the editor itself.
    */
   'link:open': (href: string) => void
+  /**
+   * Files the document can link to, from its folder and below, nearest first
+   * (hidden ones left out, the count capped). Empty for a document never saved.
+   */
+  'links:listFiles': () => LinkableFile[]
+  /**
+   * The headings of a Markdown file, by its path relative to the document (or
+   * absolute), not encoded. Null when it is not a Markdown file or cannot be read.
+   */
+  'links:headings': (path: string) => LinkHeading[] | null
   /**
    * Save an image pasted or dropped into the document, in its image folder
    * (markdown.images.folder). Returns the path to link to, relative to the

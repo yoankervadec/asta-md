@@ -23,6 +23,7 @@ import { EditorOptions } from '../editor/EditorOptions'
 import { EditorScroller } from '../editor/EditorScroller'
 import { EditorStatus } from '../editor/EditorStatus'
 import { ImagePaster } from '../editor/ImagePaster'
+import { LinkAssist } from '../editor/LinkAssist'
 import { LinkFollower } from '../editor/LinkFollower'
 import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
@@ -62,6 +63,8 @@ export class Workbench {
   readonly editorScroller = new EditorScroller()
   /** Cmd+click on a link, and "Open Link". */
   readonly links: LinkFollower
+  /** Suggestions while typing a link's destination. */
+  readonly linkAssist: LinkAssist
   /** Images pasted or dropped into the document. */
   readonly images: ImagePaster
   readonly document: DocumentSession
@@ -104,9 +107,11 @@ export class Workbench {
     this.editorStatus = new EditorStatus()
     this.links = new LinkFollower(bridge, this.os)
     this.images = new ImagePaster(bridge)
-    // Components and images are for Markdown documents only.
+    this.linkAssist = new LinkAssist(bridge)
+    // Components, link suggestions and images are for Markdown documents only.
     this.language = new EditorLanguage(initial.document.filePath, [
       this.componentAssist.extension(),
+      this.linkAssist.extension(),
       this.images.extension()
     ])
     this.editor = new EditorController(initial.document.content, [

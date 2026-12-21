@@ -1,9 +1,7 @@
 import type { Completion, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
-import { syntaxTree } from '@codemirror/language'
 import { forceLinting, linter, type Diagnostic } from '@codemirror/lint'
 import { EditorSelection, EditorState, type Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
-import type { SyntaxNode } from '@lezer/common'
 import { ComponentCallParser } from '@shared/components/ComponentCallParser'
 import type { ComponentDefinition, ComponentParam } from '@shared/components/ComponentDefinition'
 import {
@@ -15,16 +13,8 @@ import {
 import type { ComponentSet } from '@shared/components/ComponentSet'
 import type { ComponentStore } from '../components/ComponentStore'
 import type { EditorController } from './EditorController'
+import { isVerbatimAt } from './markdownSyntax'
 
-/** Nodes where a tag is just text, as in ComponentCallParser. */
-const VERBATIM_NODES = new Set([
-  'FencedCode',
-  'CodeBlock',
-  'InlineCode',
-  'CommentBlock',
-  'Comment',
-  'FrontMatter'
-])
 /** How far back completion looks for the start of a tag. */
 const LOOK_BEHIND = 2000
 const LINT_DELAY_MS = 500
@@ -81,7 +71,7 @@ export class ComponentAssist {
   }
 
   private readonly complete: CompletionSource = (context) => {
-    if (this.components.all().length === 0 || isVerbatim(context.state, context.pos)) return null
+    if (this.components.all().length === 0 || isVerbatimAt(context.state, context.pos)) return null
     const start = Math.max(0, context.pos - LOOK_BEHIND)
     const before = context.state.sliceDoc(start, context.pos)
     const where = completionContextAt(before, start)
@@ -110,17 +100,6 @@ export class ComponentAssist {
 
 function result(from: number, options: Completion[], validFor: RegExp): CompletionResult | null {
   return options.length > 0 ? { from, options, validFor } : null
-}
-
-function isVerbatim(state: EditorState, position: number): boolean {
-  for (
-    let node: SyntaxNode | null = syntaxTree(state).resolveInner(position, -1);
-    node;
-    node = node.parent
-  ) {
-    if (VERBATIM_NODES.has(node.name)) return true
-  }
-  return false
 }
 
 /**
