@@ -35,7 +35,6 @@ import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
 import { AppUpdater } from '../update/AppUpdater'
-import { blockDeveloperKeys } from '../windows/blockDeveloperKeys'
 import { WindowArranger } from '../windows/WindowArranger'
 import { WindowManager } from '../windows/WindowManager'
 import { WindowSession } from '../windows/WindowSession'
@@ -114,10 +113,10 @@ export class AstaApp {
 
   private async onReady(): Promise<void> {
     electronApp.setAppUserModelId(APP_ID)
-    // F12 toggles DevTools in development; Cmd/Ctrl+R reload is disabled in production.
-    // zoom: true stops the helper from discarding Cmd+- and Cmd+Shift+= (its guard
-    // against Electron's page zoom): they are Asta's font size keys. Asta's menu has
-    // no zoom roles, so the page itself never zooms.
+    // No key is intercepted before the page: Asta's menu has no reload or zoom
+    // roles, so Cmd+R, Cmd+- and Cmd+Shift+= never reload or zoom the page and
+    // reach the keybindings (Cmd+K Cmd+R, the font size keys). F12 is Go to
+    // Component, not the developer tools.
     const contextMenus = new ContextMenus(
       this.platform.createContextMenuBuilder(),
       async (webContents, word) =>
@@ -126,7 +125,6 @@ export class AstaApp {
           ?.renderer.request('spelling:suggestions', word)) ?? []
     )
     app.on('browser-window-created', (_event, window) => {
-      blockDeveloperKeys(window)
       contextMenus.attach(window)
     })
     DocumentResourceProtocol.handle()
