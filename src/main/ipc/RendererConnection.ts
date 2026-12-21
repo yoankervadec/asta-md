@@ -38,6 +38,15 @@ export class RendererConnection<Events = RendererEvents, Requests = RendererApi>
     channel: K,
     ...args: ArgsOf<Requests, K>
   ): Promise<ResultOf<Requests, K>> {
+    return this.requestWithin(DEFAULT_TIMEOUT_MS, channel, ...args)
+  }
+
+  /** Like `request`, giving up after `timeoutMs` rather than the usual wait. */
+  requestWithin<K extends keyof Requests & string>(
+    timeoutMs: number,
+    channel: K,
+    ...args: ArgsOf<Requests, K>
+  ): Promise<ResultOf<Requests, K>> {
     if (this.webContents.isDestroyed()) {
       return Promise.reject(new Error(`Renderer is gone (request "${channel}")`))
     }
@@ -46,7 +55,7 @@ export class RendererConnection<Events = RendererEvents, Requests = RendererApi>
       const timer = setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`Renderer did not answer "${channel}" in time`))
-      }, DEFAULT_TIMEOUT_MS)
+      }, timeoutMs)
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer })
       const request: RpcRequest = { id, channel, args }
       this.webContents.send(RPC_REQUEST_CHANNEL, request)

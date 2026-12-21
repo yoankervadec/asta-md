@@ -30,7 +30,11 @@ export type SaveParticipant = () => void
  * mistaken for saved text.
  */
 export class DocumentSession extends Store<DocumentState> {
-  private savedText: Text
+  /**
+   * Null when not known: the page was reloaded with unsaved changes, so the
+   * document stays dirty until saved.
+   */
+  private savedText: Text | null
   private revision = 0
   /** Text sent to main for saving, by revision, until main confirms. */
   private readonly inFlight = new Map<number, Text>()
@@ -39,10 +43,11 @@ export class DocumentSession extends Store<DocumentState> {
   constructor(
     private readonly bridge: AstaBridge,
     private readonly editor: EditorController,
-    info: DocumentInfo
+    info: DocumentInfo,
+    dirty = false
   ) {
-    super({ ...info, dirty: false })
-    this.savedText = editor.document
+    super({ ...info, dirty })
+    this.savedText = dirty ? null : editor.document
 
     editor.onDidChangeDocument(() => {
       this.revision += 1
@@ -112,7 +117,7 @@ export class DocumentSession extends Store<DocumentState> {
 
   private refreshDirty(): void {
     // Text.eq returns early when lengths differ, so this is cheap while typing.
-    const dirty = !this.editor.document.eq(this.savedText)
+    const dirty = this.savedText === null || !this.editor.document.eq(this.savedText)
     if (dirty === this.current.dirty) return
     this.update({ dirty })
     void this.bridge.invoke('document:setDirty', dirty)

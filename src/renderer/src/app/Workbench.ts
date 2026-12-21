@@ -143,7 +143,7 @@ export class Workbench {
     this.foldFrontMatterIfWanted()
     this.editorStatus.reset(this.editor.state)
     this.sectionTrail.reset(this.editor.state)
-    this.document = new DocumentSession(bridge, this.editor, initial.document)
+    this.document = new DocumentSession(bridge, this.editor, initial.document, initial.dirty)
     this.richCopy.attach(this.editor, this.document)
     // Save As under another extension changes the language.
     this.document.subscribe(() => this.language.setPath(this.document.current.filePath))

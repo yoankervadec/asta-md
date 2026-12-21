@@ -31,6 +31,9 @@ import type { WindowArranger } from './WindowArranger'
 import { WindowPin } from './WindowPin'
 import { sideBySideBounds, type Bounds } from './windowLayout'
 
+/** How long Reload Window waits for the page's text before taking it as broken. */
+const RELOAD_TEXT_TIMEOUT_MS = 2000
+
 export const MARKDOWN_FILTERS: Electron.FileFilter[] = [
   { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
   { name: 'Text', extensions: ['txt'] },
@@ -109,6 +112,7 @@ export class DocumentWindow implements AppWindow {
   private pendingHeading: string | undefined
   private closeConfirmed = false
   private closePromptOpen = false
+  private reloading = false
   private readonly subscriptions: Disposable[] = []
 
   constructor(
@@ -230,7 +234,8 @@ export class DocumentWindow implements AppWindow {
       styles: this.environment.editorStyles,
       environment: this.environment.info,
       components: this.environment.components,
-      revealHeading: this.pendingHeading ?? null
+      revealHeading: this.pendingHeading ?? null,
+      dirty: this.dirty
     }
     this.pendingHeading = undefined
     this.pageReady = true
@@ -294,6 +299,26 @@ export class DocumentWindow implements AppWindow {
 
   close(): void {
     this.browserWindow.close()
+  }
+
+  /**
+   * Loads the page again, to get out of a state gone wrong. The text comes back
+   * as it was, unsaved changes included (still unsaved); the undo history and
+   * the cursor do not. A page that does not answer gets the file as on disk,
+   * once the user agreed to lose the unsaved changes, if any.
+   */
+  async reload(): Promise<void> {
+    if (this.reloading) return
+    this.reloading = true
+    try {
+      const content = await this.textForReload()
+      if (content === null || this.browserWindow.isDestroyed()) return
+      this.initialContent = content
+      this.pageReady = false
+      this.browserWindow.webContents.reload()
+    } finally {
+      this.reloading = false
+    }
   }
 
   setDirty(dirty: boolean): void {
@@ -429,6 +454,41 @@ export class DocumentWindow implements AppWindow {
 
   // ---------------------------------------------------------------------------
   // Internals
+
+  /** The text the reloaded page starts with; null to not reload. */
+  private async textForReload(): Promise<string | null> {
+    try {
+      return await this.renderer.requestWithin(RELOAD_TEXT_TIMEOUT_MS, 'document:getText')
+    } catch {
+      // The page is broken or stuck: its text is out of reach.
+    }
+    if (this.dirty && !(await this.confirmReloadLosingChanges())) return null
+    try {
+      const content = this.filePath ? await this.deps.files.read(this.filePath) : ''
+      this.setDirty(false)
+      return content
+    } catch (error) {
+      await dialog.showMessageBox(this.browserWindow, {
+        type: 'error',
+        message: `The window could not be reloaded: "${this.displayName}" could not be read.`,
+        detail: error instanceof Error ? error.message : String(error)
+      })
+      return null
+    }
+  }
+
+  private async confirmReloadLosingChanges(): Promise<boolean> {
+    const RELOAD = 0
+    const { response } = await dialog.showMessageBox(this.browserWindow, {
+      type: 'warning',
+      message: 'The window is not responding. Do you want to reload it anyway?',
+      detail: `The changes you made to "${this.displayName}" will be lost.`,
+      buttons: ['Reload', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1
+    })
+    return response === RELOAD
+  }
 
   private load(): void {
     loadPage(this.browserWindow, 'index')

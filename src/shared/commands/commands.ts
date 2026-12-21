@@ -292,6 +292,11 @@ export const Commands = defineCommands({
     title: 'Keyboard Shortcuts',
     category: 'Help'
   },
+  reloadWindow: {
+    id: 'workbench.action.reloadWindow',
+    title: 'Reload Window',
+    category: 'Developer'
+  },
   toggleDevTools: {
     id: 'workbench.action.toggleDevTools',
     title: 'Toggle Developer Tools',

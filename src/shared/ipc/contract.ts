@@ -151,6 +151,8 @@ export interface InitialWindowState {
   readonly components: readonly ComponentSource[]
   /** A heading to show once open (a link to "file.md#heading"), by its anchor; null: none. */
   readonly revealHeading: string | null
+  /** The text differs from the file: the page was reloaded with unsaved changes. */
+  readonly dirty: boolean
 }
 
 /** What "New Component..." asks main to create. */

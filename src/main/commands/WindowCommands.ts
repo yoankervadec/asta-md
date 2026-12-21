@@ -25,6 +25,7 @@ export class WindowCommands implements CommandContribution {
         surface ? this.arranger.applyPreset(surface.browserWindow, preset) : undefined
       )
     }
+    commands.register(Commands.reloadWindow.id, ({ surface }) => surface?.reload())
     commands.register(Commands.toggleDevTools.id, ({ surface }) =>
       surface?.browserWindow.webContents.toggleDevTools()
     )

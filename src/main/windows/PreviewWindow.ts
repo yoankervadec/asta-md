@@ -130,6 +130,11 @@ export class PreviewWindow implements AppWindow {
     this.browserWindow.close()
   }
 
+  /** Main keeps everything the page shows: it comes back as it was. */
+  reload(): void {
+    this.browserWindow.webContents.reload()
+  }
+
   /**
    * New text for the preview. `scroll` is where the editor stands in it, when
    * known; without it, the preview keeps its own place. `cursor`: the line to

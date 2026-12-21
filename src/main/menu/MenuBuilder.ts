@@ -192,6 +192,7 @@ export abstract class MenuBuilder {
         this.command('toggleAlwaysOnTop', { type: 'checkbox' }),
         { role: 'togglefullscreen' },
         this.separator,
+        this.command('reloadWindow'),
         this.command('toggleDevTools')
       ]
     }
