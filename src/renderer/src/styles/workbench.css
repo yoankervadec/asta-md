@@ -368,6 +368,21 @@
     text-decoration-color: var(--border);
   }
 
+  /*
+   * The section the cursor is in. Shortened from the left when too long, so the
+   * innermost heading stays readable: right to left, the ellipsis falls at the
+   * start, and the text inside (wrapped in left-to-right marks) reads as usual.
+   */
+  .status-bar__trail {
+    display: block;
+    min-width: 0;
+    margin-inline: calc(-4px * var(--ui-scale));
+    font: inherit;
+    line-height: calc(18px * var(--ui-scale));
+    direction: rtl;
+    text-align: left;
+  }
+
   /* ------------------------------------------------------------ Command bar */
 
   .command-bar {

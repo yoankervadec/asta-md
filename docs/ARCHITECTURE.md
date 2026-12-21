@@ -69,7 +69,8 @@ src/
     environment/   DocumentEnvironment: reports and edits `env:` in the front matter
     editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
                    folding, currentLine, EditorOptions (runtime options), EditorStatus
-                   (cursor, words, scroll: feeds the bars), custom editing commands,
+                   (cursor, words, scroll: feeds the bars), SectionTrail (the headings
+                   above the cursor, for the status bar), custom editing commands,
                    tableCommands (finds the table at the cursor, applies TableEditor),
                    listCommands (same for lists and ListEditor), markdownSyntax,
                    EditorLanguage (the document's language, in a Compartment),
@@ -169,7 +170,7 @@ findings into the sections below.
    `files.autoSaveDelay` (ms), as VS Code names them. Never for a document never
    saved; a failed autosave says so once, without a dialog for every attempt. Works
    with local history (no copy per autosave: one per pause, or per focus change).
-4. **Current section in the status bar.** The headings above the cursor, as a trail
+4. **Current section in the status bar.** Done (`editor/SectionTrail.ts`). The headings above the cursor, as a trail
    ("Intro > Setup"), from the syntax tree (`documentHeadings`, `headingAt`). A click
    on it opens Go to Heading, preselected. Shortened from the left when too long;
    follows `workbench.statusBar.visible`.

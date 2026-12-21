@@ -25,6 +25,7 @@ import { EditorStatus } from '../editor/EditorStatus'
 import { ImagePaster } from '../editor/ImagePaster'
 import { LinkAssist } from '../editor/LinkAssist'
 import { LinkFollower } from '../editor/LinkFollower'
+import { SectionTrail } from '../editor/SectionTrail'
 import { foldFrontMatter } from '../editor/frontMatter'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
@@ -59,6 +60,8 @@ export class Workbench {
   readonly language: EditorLanguage
   readonly editor: EditorController
   readonly editorStatus: EditorStatus
+  /** The headings above the cursor, for the status bar. */
+  readonly sectionTrail = new SectionTrail()
   /** The editor's side of the scroll sync: where it is in the text, and following the preview. */
   readonly editorScroller = new EditorScroller()
   /** Cmd+click on a link, and "Open Link". */
@@ -119,6 +122,7 @@ export class Workbench {
       this.language.extension(),
       this.editorOptions.extension(),
       this.editorStatus.extension(),
+      this.sectionTrail.extension(),
       this.editorScroller.extension(),
       this.links.extension(),
       this.keybindings.extension()
@@ -130,6 +134,7 @@ export class Workbench {
     this.images.attach(this.editor)
     this.foldFrontMatterIfWanted()
     this.editorStatus.reset(this.editor.state)
+    this.sectionTrail.reset(this.editor.state)
     this.document = new DocumentSession(bridge, this.editor, initial.document)
     // Save As under another extension changes the language.
     this.document.subscribe(() => this.language.setPath(this.document.current.filePath))
@@ -196,6 +201,7 @@ export class Workbench {
     this.language.reset(document.filePath)
     this.foldFrontMatterIfWanted()
     this.editorStatus.reset(this.editor.state)
+    this.sectionTrail.reset(this.editor.state)
     this.document.reset(document)
     this.environment.reset()
     this.previewSync.documentReplaced()

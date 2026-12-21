@@ -2,7 +2,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { frontMatterSyntax } from './frontMatter'
-import { documentHeadings, headingAt, headingForAnchor } from './outline'
+import { documentHeadings, headingAt, headingForAnchor, sectionTrail } from './outline'
 
 function state(doc: string): EditorState {
   return EditorState.create({
@@ -68,5 +68,27 @@ describe('headingForAnchor', () => {
 
   it('finds nothing for an unknown anchor', () => {
     expect(headingForAnchor(s, 'missing')).toBeUndefined()
+  })
+})
+
+describe('sectionTrail', () => {
+  const doc = '# Intro\n\n## Setup\n\n### Mac\n\ntext\n\n## Use\n\nmore\n\n# Next'
+  const s = state(doc)
+  const trail = (text: string): string[] =>
+    sectionTrail(documentHeadings(s), doc.indexOf(text)).map((h) => h.text)
+
+  it('lists the headings of every section holding the position, outermost first', () => {
+    expect(trail('text')).toEqual(['Intro', 'Setup', 'Mac'])
+    expect(trail('more')).toEqual(['Intro', 'Use'])
+    expect(trail('# Next')).toEqual(['Next'])
+  })
+
+  it('is empty before the first heading, and skips missing levels', () => {
+    expect(sectionTrail(documentHeadings(state('text\n\n# A')), 0)).toEqual([])
+    const skipped = state('## Two\n\n#### Four\n\nx')
+    expect(sectionTrail(documentHeadings(skipped), skipped.doc.length).map((h) => h.text)).toEqual([
+      'Two',
+      'Four'
+    ])
   })
 })

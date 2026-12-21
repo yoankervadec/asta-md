@@ -23,7 +23,8 @@ function plural(count: number, word: string): string {
 
 /**
  * The thin bar at the bottom of the window. Left: the command bar (or the button
- * that opens it), where the document lives, and the pinned state. Right: cursor
+ * that opens it), where the document lives, the pinned state, and the section
+ * the cursor is in (a click opens Go to Heading). Right: cursor
  * position, selection and word count. Its top edge only shows while text
  * continues underneath it.
  */
@@ -34,6 +35,7 @@ export function StatusBar(): React.JSX.Element {
   const { alwaysOnTop } = useStore(workbench.window)
   const environment = useStore(workbench.environment)
   const status = useStore(workbench.editorStatus)
+  const { trail } = useStore(workbench.sectionTrail)
   const shortcut = workbench.keybindingResolver
     .primaryFor(Commands.showCommands.id)
     ?.toLabel(workbench.os)
@@ -80,6 +82,18 @@ export function StatusBar(): React.JSX.Element {
               {filePath ? folderName(filePath) : 'Not saved'}
             </span>
             {alwaysOnTop && <span className="status-bar__item status-bar__accent">Pinned</span>}
+            {trail.length > 0 && (
+              <button
+                type="button"
+                className="status-bar__item status-bar__button status-bar__trail"
+                title={`${trail.join(' \u203a ')}\nClick to go to a heading.`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => void workbench.commands.execute(Commands.goToHeading.id)}
+              >
+                {/* Marks keep the text left to right in the right-to-left button (see CSS). */}
+                {`\u200e${trail.join(' \u203a ')}\u200e`}
+              </button>
+            )}
           </>
         )}
       </div>

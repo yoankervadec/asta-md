@@ -55,3 +55,17 @@ export function headingAt(headings: readonly OutlineHeading[], pos: number): num
   for (let i = 0; i < headings.length && headings[i].from <= pos; i++) found = i
   return found
 }
+
+/**
+ * The headings whose sections hold `pos`, outermost first: the section's own
+ * heading and each heading above it of a lower level ("Intro > Setup").
+ */
+export function sectionTrail(headings: readonly OutlineHeading[], pos: number): OutlineHeading[] {
+  const index = headingAt(headings, pos)
+  if (index < 0) return []
+  const trail = [headings[index]]
+  for (let i = index - 1; i >= 0 && trail[0].level > 1; i--) {
+    if (headings[i].level < trail[0].level) trail.unshift(headings[i])
+  }
+  return trail
+}
