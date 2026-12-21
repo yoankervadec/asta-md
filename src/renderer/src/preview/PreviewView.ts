@@ -76,10 +76,6 @@ export class PreviewView {
     this.componentStyles.dataset.componentStyles = ''
     document.head.append(this.componentStyles)
 
-    // The title bar's edge appears once the document scrolls under it, as in the editor.
-    this.scroller.addEventListener('scroll', () => {
-      this.titleBar.dataset.edge = String(this.scroller.scrollTop > 0)
-    })
     this.trackWindowFocus()
   }
 

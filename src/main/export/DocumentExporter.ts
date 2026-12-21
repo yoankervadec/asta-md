@@ -79,6 +79,7 @@ export class DocumentExporter {
       environment: environment.name,
       pinned: false,
       math: environment.settings['markdown.math.enabled'],
+      accent: environment.settings['workbench.accentColor'],
       export: options
     })
     this.pages.add(page)

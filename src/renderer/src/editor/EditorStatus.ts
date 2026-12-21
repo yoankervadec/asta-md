@@ -15,10 +15,6 @@ export interface EditorStatusState {
   readonly characters: number
   /** The same for the selected text; null with nothing selected. */
   readonly selection: ProseCount | null
-  /** Text is scrolled under the title bar. */
-  readonly scrolledFromTop: boolean
-  /** Text continues under the status bar. */
-  readonly moreBelow: boolean
 }
 
 /** How long typing must pause before the word count is refreshed. */
@@ -27,8 +23,8 @@ const WORD_COUNT_DELAY = 300
 const SELECTION_COUNT_DELAY = 100
 
 /**
- * What the status bar and title bar show about the editor: cursor position,
- * selection, word count, and scroll position (for the bars' edge lines).
+ * What the status bar shows about the editor: cursor position, selection and
+ * word count.
  */
 export class EditorStatus extends Store<EditorStatusState> {
   private wordTimer: ReturnType<typeof setTimeout> | undefined
@@ -43,9 +39,7 @@ export class EditorStatus extends Store<EditorStatusState> {
       selectedChars: 0,
       words: 0,
       characters: 0,
-      selection: null,
-      scrolledFromTop: false,
-      moreBelow: false
+      selection: null
     })
   }
 
@@ -58,13 +52,6 @@ export class EditorStatus extends Store<EditorStatusState> {
           this.scheduleSelectionCount(update.state)
         }
         if (update.docChanged) this.scheduleWordCount(update.state)
-        if (update.geometryChanged) this.readScroll(update.view)
-      }),
-      EditorView.domEventHandlers({
-        scroll: (_event, view) => {
-          this.readScroll(view)
-          return false
-        }
       })
     ]
   }
@@ -78,8 +65,7 @@ export class EditorStatus extends Store<EditorStatusState> {
       ...EditorStatus.cursorState(state),
       words,
       characters,
-      selection: null,
-      scrolledFromTop: false
+      selection: null
     })
   }
 
@@ -119,13 +105,5 @@ export class EditorStatus extends Store<EditorStatusState> {
       }
       this.update({ selection: { words, characters } })
     }, SELECTION_COUNT_DELAY)
-  }
-
-  private readScroll(view: EditorView): void {
-    const { scrollTop, scrollHeight, clientHeight } = view.scrollDOM
-    this.update({
-      scrolledFromTop: scrollTop > 0,
-      moreBelow: scrollTop + clientHeight < scrollHeight - 1
-    })
   }
 }

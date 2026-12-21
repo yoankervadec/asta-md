@@ -517,7 +517,8 @@ Here is an example of a file with a few settings changed:
   "markdown.preview.scrollEditorWithPreview": true,
   "markdown.preview.markEditorSelection": true,
 
-  "workbench.statusBar.visible": true
+  "workbench.statusBar.visible": true,
+  "workbench.accentColor": "purple" // or pink, red, orange, yellow, green, graphite
 }
 ```
 

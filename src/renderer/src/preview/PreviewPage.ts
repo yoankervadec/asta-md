@@ -65,6 +65,7 @@ export class PreviewPage {
     this.resources = new DocumentResources(initial.document.filePath)
     this.view.setEnvironment(initial.environment)
     this.userStyles = new UserStyleController(initial.styles)
+    this.setAccent(initial.accent)
     // An export is read in either scheme, or printed: its diagrams are drawn for white.
     if (initial.export) this.view.diagrams.setScheme('light')
     this.view.cursor.show(initial.cursor)
@@ -102,6 +103,7 @@ export class PreviewPage {
     })
     bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
     bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
+    bridge.on('preview:accent', (accent) => this.setAccent(accent))
     bridge.on('preview:math', (math) => {
       if (math === this.math) return
       this.math = math
@@ -110,6 +112,11 @@ export class PreviewPage {
     })
 
     if (initial.export) void this.export(bridge, initial, initial.export)
+  }
+
+  /** workbench.accentColor, read by workbench.css as in the editor. */
+  private setAccent(accent: PreviewInitialState['accent']): void {
+    document.documentElement.dataset.accent = accent
   }
 
   /** An export page's one job: the document as a standalone page, back to main. */

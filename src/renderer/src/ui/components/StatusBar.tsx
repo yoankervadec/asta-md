@@ -25,8 +25,7 @@ function plural(count: number, word: string): string {
  * The thin bar at the bottom of the window. Left: the command bar (or the button
  * that opens it), where the document lives, the pinned state, and the section
  * the cursor is in (a click opens Go to Heading). Right: cursor
- * position, selection and word count. Its top edge only shows while text
- * continues underneath it.
+ * position, selection and word count.
  */
 export function StatusBar(): React.JSX.Element {
   const workbench = useWorkbench()
@@ -41,7 +40,7 @@ export function StatusBar(): React.JSX.Element {
     ?.toLabel(workbench.os)
 
   return (
-    <footer className="status-bar" data-edge={status.moreBelow}>
+    <footer className="status-bar">
       <div className="status-bar__start">
         {open ? (
           <CommandBarView />

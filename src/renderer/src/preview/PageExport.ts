@@ -40,6 +40,7 @@ export class PageExport {
     return standalonePage({
       title,
       environment,
+      accent: document.documentElement.dataset.accent,
       css: await this.withFonts(css),
       body: content.innerHTML,
       options

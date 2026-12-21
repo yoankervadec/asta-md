@@ -211,6 +211,13 @@ export const settingsSchema = z.object({
         '(11 x 17 in), or A3, A4, A5.'
     ),
 
+  'workbench.accentColor': z
+    .enum(['blue', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'graphite'])
+    .default('blue')
+    .describe(
+      'The colour of the cursor, the selection, links in the preview and the highlights in ' +
+        'the bars. For any other colour, set --accent in editor.css and preview.css.'
+    ),
   'workbench.statusBar.visible': z
     .boolean()
     .default(true)

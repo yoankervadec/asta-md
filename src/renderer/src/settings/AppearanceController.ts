@@ -44,5 +44,6 @@ export class AppearanceController {
       maxWidth > 0 ? `calc(${maxWidth}ch + 2 * var(--editor-padding))` : '100000px'
     )
     this.root.dataset.foldingControls = settings['editor.showFoldingControls']
+    this.root.dataset.accent = settings['workbench.accentColor']
   }
 }

@@ -5,8 +5,11 @@ export const EDITOR_CSS_TEMPLATE = `/*
  *
  * Variables (set on :root):
  *   --background  --foreground  --muted  --border  --selection  --caret
- *   --chrome (title and status bars)  --popover (command bar list)
- *   --accent  --accent-soft  --active-line (current line highlight)
+ *   --chrome (the frame: title bar, status bar and the thin strips around the page)
+ *   --popover (command bar list)  --active-line (current line highlight)
+ *   --accent (workbench.accentColor picks one; any colour here wins), and from it
+ *   --accent-soft and --selection
+ *   --frame-inset (width of the side strips)  --frame-radius (the page's corners)
  *   --syntax-heading  --syntax-mark  --syntax-link  --syntax-code  --syntax-quote
  *   --syntax-comment  --syntax-tag  --syntax-attribute  --syntax-string
  *   --syntax-keyword  --syntax-number

@@ -12,13 +12,19 @@ export function App(): React.JSX.Element {
   const { statusBarVisible } = useStore(workbench.layout)
   const { open: commandBarOpen } = useStore(workbench.commandBar)
   const windowFocused = useWindowFocused()
+  const statusBarShown = statusBarVisible || commandBarOpen
 
   return (
-    <div className="workbench" data-os={workbench.os} data-window-focused={windowFocused}>
+    <div
+      className="workbench"
+      data-os={workbench.os}
+      data-window-focused={windowFocused}
+      data-status-bar={statusBarShown}
+    >
       <TitleBar />
       <EditorHost />
       {/* The command bar lives in the status bar, so it appears even when hidden. */}
-      {(statusBarVisible || commandBarOpen) && <StatusBar />}
+      {statusBarShown && <StatusBar />}
       <ShortcutSheetView />
       <NoticeView />
     </div>

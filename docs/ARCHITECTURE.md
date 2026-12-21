@@ -750,6 +750,21 @@ Windows port).
   comments, which `settings.json` allows, as errors; that mode has no syntax
   tree, so JSON has no folding. CSS (`@codemirror/lang-css`) has both.
 
+## The window's look
+
+The title bar and status bar share one colour (`--chrome`) that also runs down both
+sides in a thin strip (`--frame-inset`), so the page sits in the window as a card with
+rounded corners and a hairline border (`.editor-host`, and `.preview-window__scroller`
+in the preview; an export has no frame). With the status bar hidden, the strip closes
+under the card (`data-status-bar` on `.workbench`). The bars no longer draw an edge
+of their own when text scrolls under them: the card's border is the edge.
+
+**Accent colour.** `workbench.accentColor` (blue, purple, pink, red, orange, yellow,
+green, graphite: macOS's accents, light and dark) sets `data-accent` on the root
+(AppearanceController; the preview gets it from main, `preview:accent`, and an export
+keeps it). `--accent-soft` and `--selection` are mixed from `--accent`
+(`color-mix`), so `--accent` alone in editor.css or preview.css gives any colour.
+
 ## User stylesheets
 
 `editor.css` and `preview.css` sit next to `settings.json`, are created on first

@@ -22,10 +22,12 @@
     --border: rgb(0 0 0 / 9%);
     --hover: rgb(0 0 0 / 6%);
     --active-line: rgb(0 0 0 / 3.5%);
-    --selection: rgb(0 122 255 / 22%);
     --selection-inactive: rgb(0 0 0 / 9%);
+    /* workbench.accentColor picks another (below); editor.css can set any colour. */
     --accent: #007aff;
-    --accent-soft: rgb(0 122 255 / 12%);
+    /* Made from the accent, so they follow it. */
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --selection: color-mix(in srgb, var(--accent) 22%, transparent);
     --caret: var(--accent);
     --shadow: 0 8px 28px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 8%);
     --match: rgb(255 196 0 / 30%);
@@ -42,6 +44,12 @@
     /* Room left for the OS window buttons; set per OS below. */
     --title-bar-inset-start: 0px;
     --title-bar-inset-end: 0px;
+    /*
+     * The page sits in the window like a card: the bars' colour runs around it, a
+     * thin strip on each side (as in VS Code).
+     */
+    --frame-inset: round(calc(5px * var(--ui-scale)), 1px);
+    --frame-radius: calc(8px * var(--ui-scale));
 
     --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -64,13 +72,60 @@
       --border: rgb(255 255 255 / 10%);
       --hover: rgb(255 255 255 / 8%);
       --active-line: rgb(255 255 255 / 4%);
-      --selection: rgb(10 132 255 / 35%);
       --selection-inactive: rgb(255 255 255 / 12%);
       --accent: #0a84ff;
-      --accent-soft: rgb(10 132 255 / 22%);
+      --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+      --selection: color-mix(in srgb, var(--accent) 35%, transparent);
       --shadow: 0 8px 28px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 6%);
       --match: rgb(255 196 0 / 22%);
       --match-selected: rgb(255 150 0 / 40%);
+    }
+  }
+
+  /* workbench.accentColor: the macOS accent colours, a touch deeper on light pages for text. */
+  [data-accent='purple'] {
+    --accent: #a550d6;
+  }
+  [data-accent='pink'] {
+    --accent: #f0306b;
+  }
+  [data-accent='red'] {
+    --accent: #f2392e;
+  }
+  [data-accent='orange'] {
+    --accent: #f27c00;
+  }
+  [data-accent='yellow'] {
+    --accent: #c99a00;
+  }
+  [data-accent='green'] {
+    --accent: #28a745;
+  }
+  [data-accent='graphite'] {
+    --accent: #6e6e73;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    [data-accent='purple'] {
+      --accent: #bf5af2;
+    }
+    [data-accent='pink'] {
+      --accent: #ff375f;
+    }
+    [data-accent='red'] {
+      --accent: #ff453a;
+    }
+    [data-accent='orange'] {
+      --accent: #ff9f0a;
+    }
+    [data-accent='yellow'] {
+      --accent: #ffd60a;
+    }
+    [data-accent='green'] {
+      --accent: #30d158;
+    }
+    [data-accent='graphite'] {
+      --accent: #98989d;
     }
   }
 
@@ -108,6 +163,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    background: var(--chrome);
   }
 
   /* Background windows: quieter bars, greyed selection (as macOS does). */
@@ -126,16 +182,9 @@
     padding: 0 calc(var(--title-bar-inset-end) + 8px * var(--ui-scale)) 0
       calc(var(--title-bar-inset-start) + 8px * var(--ui-scale));
     background: var(--chrome);
-    /* The edge appears once text scrolls underneath. */
-    border-bottom: 1px solid transparent;
-    transition: border-color 160ms ease;
     -webkit-app-region: drag;
     user-select: none;
     font-size: calc(13px * var(--ui-scale));
-  }
-
-  .title-bar[data-edge='true'] {
-    border-bottom-color: var(--border);
   }
 
   .title-bar__title {
@@ -233,9 +282,22 @@
 
   /* ----------------------------------------------------------------- Editor */
 
-  .editor-host {
+  /* The page: a card inside the frame (see --frame-inset). */
+  .editor-host,
+  .preview-window__scroller {
     flex: 1;
     min-height: 0;
+    margin: 0 var(--frame-inset);
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--frame-radius);
+    overflow: hidden;
+  }
+
+  /* No status bar below: the frame closes under the card. */
+  [data-status-bar='false'] .editor-host,
+  .preview-window__scroller {
+    margin-bottom: var(--frame-inset);
   }
 
   /*
@@ -281,20 +343,14 @@
     justify-content: space-between;
     gap: calc(12px * var(--ui-scale));
     height: var(--status-bar-height);
-    padding: 0 calc(10px * var(--ui-scale)) 0 calc(4px * var(--ui-scale));
+    /* Clear of the window's rounded corners. */
+    padding: 0 calc(12px * var(--ui-scale));
     background: var(--chrome);
-    border-top: 1px solid transparent;
-    transition:
-      border-color 160ms ease,
-      opacity 160ms ease;
+    transition: opacity 160ms ease;
     user-select: none;
     font-size: calc(11px * var(--ui-scale));
     color: var(--muted);
     font-variant-numeric: tabular-nums;
-  }
-
-  .status-bar[data-edge='true'] {
-    border-top-color: var(--border);
   }
 
   .status-bar__start,

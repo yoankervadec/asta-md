@@ -98,6 +98,7 @@ export class PreviewWindow implements AppWindow {
         this.page.emit('preview:components', environment.components)
         this.page.emit('preview:environment', environment.name)
         this.page.emit('preview:math', environment.settings['markdown.math.enabled'])
+        this.page.emit('preview:accent', environment.settings['workbench.accentColor'])
       })
     )
     this.wireWindowEvents()
@@ -117,6 +118,7 @@ export class PreviewWindow implements AppWindow {
       environment: environment.name,
       pinned: this.pin.pinned,
       math: environment.settings['markdown.math.enabled'],
+      accent: environment.settings['workbench.accentColor'],
       export: null
     }
   }

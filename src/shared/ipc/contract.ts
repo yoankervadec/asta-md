@@ -339,6 +339,8 @@ export interface PreviewInitialState {
   readonly pinned: boolean
   /** `$...$` and `$$...$$` render as math (markdown.math.enabled). */
   readonly math: boolean
+  /** workbench.accentColor. */
+  readonly accent: Settings['workbench.accentColor']
   /**
    * Set for a hidden page that renders the document once, for export: it sends
    * the result back (`preview:exported`) once its code blocks are highlighted.
@@ -405,6 +407,8 @@ export interface PreviewEvents {
   'preview:pinned': (pinned: boolean) => void
   /** markdown.math.enabled, for this document, after any settings change. */
   'preview:math': (enabled: boolean) => void
+  /** workbench.accentColor, after any settings change. */
+  'preview:accent': (accent: Settings['workbench.accentColor']) => void
 }
 
 /** The preview answers no requests from main. */

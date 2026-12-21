@@ -59,6 +59,8 @@ export interface StandalonePageParts {
   readonly title: string
   /** The document's environment, for `[data-environment]` rules; null: none. */
   readonly environment: string | null
+  /** workbench.accentColor, for `[data-accent]` rules (links); undefined: the default. */
+  readonly accent?: string
   /** Every stylesheet of the preview, as text (stylesText). */
   readonly css: string
   /** The rendered document: the preview's content, its local images embedded. */
@@ -77,9 +79,10 @@ export function standalonePage(parts: StandalonePageParts): string {
   const environment = parts.environment
     ? ` data-environment="${escapeHtml(parts.environment)}"`
     : ''
+  const accent = parts.accent ? ` data-accent="${escapeHtml(parts.accent)}"` : ''
   const colorScheme = parts.options.colorScheme === 'light' ? 'light' : 'light dark'
   return `<!doctype html>
-<html class="preview-export"${environment}>
+<html class="preview-export"${environment}${accent}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
