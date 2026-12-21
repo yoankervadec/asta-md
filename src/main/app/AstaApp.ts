@@ -1,7 +1,7 @@
 import { BrowserWindow, ClipboardItem, Menu, app, clipboard } from 'electron'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { electronApp, optimizer } from '@electron-toolkit/utils'
+import { electronApp } from '@electron-toolkit/utils'
 import { Commands } from '@shared/commands/commands'
 import { isValidEnvironmentName } from '@shared/environments/environments'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
@@ -34,6 +34,7 @@ import { AppStateStore } from '../state/AppStateStore'
 import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
+import { blockDeveloperKeys } from '../windows/blockDeveloperKeys'
 import { WindowArranger } from '../windows/WindowArranger'
 import { WindowManager } from '../windows/WindowManager'
 import { WindowSession } from '../windows/WindowSession'
@@ -124,7 +125,7 @@ export class AstaApp {
           ?.renderer.request('spelling:suggestions', word)) ?? []
     )
     app.on('browser-window-created', (_event, window) => {
-      optimizer.watchWindowShortcuts(window, { zoom: true })
+      blockDeveloperKeys(window)
       contextMenus.attach(window)
     })
     DocumentResourceProtocol.handle()
