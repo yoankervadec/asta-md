@@ -16,6 +16,7 @@ import { foldAll, foldCode, unfoldAll, unfoldCode } from '@codemirror/language'
 import { findNext, findPrevious, openSearchPanel, selectNextOccurrence } from '@codemirror/search'
 import type { Command } from '@codemirror/view'
 import { Commands, type CommandKey } from '@shared/commands/commands'
+import type { RichCopy } from '../clipboard/RichCopy'
 import {
   addCursorVertically,
   expandLineSelection,
@@ -87,7 +88,8 @@ const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
 export class EditorCommands implements CommandContribution {
   constructor(
     private readonly editor: EditorController,
-    private readonly options: EditorOptions
+    private readonly options: EditorOptions,
+    private readonly richCopy: RichCopy
   ) {}
 
   register(commands: CommandRegistry): void {
@@ -97,5 +99,6 @@ export class EditorCommands implements CommandContribution {
     commands.register(Commands.toggleWordWrap.id, () => this.options.wordWrap.toggle())
     commands.register(Commands.toggleTypewriterMode.id, () => this.options.typewriter.toggle())
     commands.register(Commands.toggleFocusMode.id, () => this.options.focus.toggle())
+    commands.register(Commands.copyAsMarkdown.id, () => this.richCopy.copyAsMarkdown())
   }
 }

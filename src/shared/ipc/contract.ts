@@ -249,6 +249,17 @@ export interface MainApi {
    * is told).
    */
   'image:save': (image: ImageFile) => string | null
+  /**
+   * An image the document shows from disk (an `asta-resource:` URL), as a data:
+   * URL, to embed in rich text copied; null if it is not an image or cannot be read.
+   */
+  'clipboard:readImage': (url: string) => string | null
+  /**
+   * Rich text copied with its images from disk, read after the copy: replaces
+   * the clipboard's content, as long as it still holds `text` (nothing else
+   * was copied since).
+   */
+  'clipboard:addImages': (text: string, html: string) => void
   /** Run a command the renderer does not handle itself (New File, Open...). */
   'command:execute': (id: CommandId) => void
 }

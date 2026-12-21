@@ -3,6 +3,7 @@ import type { DocumentContent, InitialWindowState } from '@shared/ipc/contract'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import { RichCopy } from '../clipboard/RichCopy'
 import { CommandBar } from '../commandBar/CommandBar'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
 import { ComponentCommands } from '../commands/ComponentCommands'
@@ -70,6 +71,8 @@ export class Workbench {
   readonly linkAssist: LinkAssist
   /** Images pasted or dropped into the document. */
   readonly images: ImagePaster
+  /** Rich text beside the Markdown, on Copy and Cut. */
+  readonly richCopy: RichCopy
   readonly document: DocumentSession
   readonly environment: DocumentEnvironment
   readonly formatter: DocumentFormatter
@@ -111,11 +114,13 @@ export class Workbench {
     this.links = new LinkFollower(bridge, this.os)
     this.images = new ImagePaster(bridge)
     this.linkAssist = new LinkAssist(bridge)
-    // Components, link suggestions and images are for Markdown documents only.
+    this.richCopy = new RichCopy(bridge, this.settings, this.components)
+    // Components, link suggestions, images and rich text are for Markdown documents only.
     this.language = new EditorLanguage(initial.document.filePath, [
       this.componentAssist.extension(),
       this.linkAssist.extension(),
-      this.images.extension()
+      this.images.extension(),
+      this.richCopy.extension()
     ])
     this.editor = new EditorController(initial.document.content, [
       ...baseExtensions(),
@@ -136,6 +141,7 @@ export class Workbench {
     this.editorStatus.reset(this.editor.state)
     this.sectionTrail.reset(this.editor.state)
     this.document = new DocumentSession(bridge, this.editor, initial.document)
+    this.richCopy.attach(this.editor, this.document)
     // Save As under another extension changes the language.
     this.document.subscribe(() => this.language.setPath(this.document.current.filePath))
     this.environment = new DocumentEnvironment(bridge, this.editor, initial.environment)
@@ -160,7 +166,7 @@ export class Workbench {
     this.registerContextKeys()
     this.registerCommands([
       new DocumentCommands(this.document),
-      new EditorCommands(this.editor, this.editorOptions),
+      new EditorCommands(this.editor, this.editorOptions, this.richCopy),
       new FormatCommands(this.formatter, this.language),
       new NavigationCommands(this.editor, this.commandBar, this.links),
       new ViewCommands(

@@ -67,6 +67,9 @@ src/
                    bars are shown)
     commands/      CommandRegistry + command contributions (Document, Editor, Format, View)
     commandBar/    CommandBar (what the bar lists and runs), fuzzyMatch
+    clipboard/     RichCopy (rich text beside the Markdown on Copy and Cut),
+                   copiedMarkdown (what a copy renders), RichHtml and richStyles
+                   (rendered HTML as mail and word processors keep it)
     document/      DocumentSession: name, path, dirty state
     environment/   DocumentEnvironment: reports and edits `env:` in the front matter
     editor/        EditorController (owns CodeMirror), extensions, theme, highlighting,
@@ -185,10 +188,9 @@ findings into the sections below.
    markdown-it plugin or rule), and in exports, disabled there. A click in the
    preview sends its source line (as `preview:revealInEditor` does) and the editor
    toggles the box in the text, as one undoable edit, without moving the cursor.
-7. **Copy as rich text.** "Copy as Rich Text" copies the selection, or the whole
-   document without one, as HTML and plain text together, for email and word
-   processors: the preview's renderer and components, code highlighted, images
-   embedded (as Export), styles reduced to what those apps keep (inline, simple).
+7. **Copy as rich text.** Done (`clipboard/RichCopy.ts`). Copy and Cut put HTML beside
+   the plain text (`markdown.copyRichText`); "Copy as Markdown" copies the plain
+   text alone. No command for the whole document: Select All, then Copy.
 8. **Footnotes, math and diagrams in the preview.** markdown-it plugins for
    footnotes (`[^1]`), math (`$...$`, `$$...$$`, KaTeX) and Mermaid diagrams
    (` ```mermaid `). Check each against the scroll sync's line markers, the
@@ -666,6 +668,26 @@ Windows port).
   characters and reading time (230 words a minute) in the tooltip and in the
   "Word Count" notice (`Notice`), for when the status bar is hidden. Elisions
   ("l'ete") count as one word, as in Word; French counters often make it two.
+- **Rich text on Copy and Cut** (`markdown.copyRichText`, Markdown documents).
+  The editor still does the copy (its text, the whole line when nothing is
+  selected; Paste in Asta reads only the plain text); `RichCopy` adds
+  `text/html` to the same event: it reads the selection in a DOM event
+  observer, which runs before CodeMirror's copy handler (a cut removes the
+  text), and adds the HTML as the event bubbles out of the editor. Rendered
+  at once in the editor's page, with the preview's renderer, components and
+  code highlighter, and the document's front matter for `{{ doc.* }}`.
+  `copiedMarkdown` decides what to render: a run within one line renders
+  inline (no `<p>`, to paste into a sentence); a copy that cuts a code block,
+  table, HTML block or the front matter is widened to the whole block (the
+  front matter left out); a copy inside one stays plain text. `RichHtml` keeps
+  what Mail, Pages and Word keep: inline styles for code, quotes and tables,
+  token colours of the light scheme (`richStyles.ts`, in step with
+  `syntax-tokens.css`), box characters for task checkboxes, no classes,
+  stylesheets or comments. Images from disk cannot be read in the page: the
+  copy goes without them, then main reads them (`clipboard:readImage`) and
+  writes the HTML with them embedded (`clipboard:addImages`), only if the
+  clipboard still holds the copied text. "Copy as Markdown" runs a copy
+  (`execCommand('copy')`) with the HTML turned off.
 - **JSON and CSS documents.** The language comes from the file extension
   (`languageForPath`, shared with main: no preview outside Markdown). The context
   key `editorLangId` turns Markdown-only features off elsewhere. JSON uses the

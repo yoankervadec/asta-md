@@ -172,6 +172,14 @@ export const settingsSchema = z.object({
       'Double-click in the preview to switch to the editor, with the cursor on what was ' +
         'clicked.'
     ),
+  'markdown.copyRichText': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Copy and Cut put the text as the preview shows it beside the Markdown, for mail ' +
+        'and word processors; apps that read plain text still get the Markdown. "Copy as ' +
+        'Markdown" copies the Markdown alone.'
+    ),
   'markdown.export.pdf.pageSize': z
     .enum(['Letter', 'Legal', 'Tabloid', 'A3', 'A4', 'A5'])
     .default('Letter')

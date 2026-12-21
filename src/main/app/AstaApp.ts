@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, app } from 'electron'
+import { BrowserWindow, ClipboardItem, Menu, app, clipboard } from 'electron'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -255,6 +255,16 @@ export class AstaApp {
       return window.path ? readLinkHeadings(resolve(dirname(window.path), path)) : null
     })
     router.handle('image:save', (window, image) => window.saveImage(image))
+    router.handle('clipboard:readImage', (_window, url) => readImageAsDataUrl(url))
+    router.handle('clipboard:addImages', async (_window, text, html) => {
+      if ((await clipboard.readText()) !== text) return
+      // As the page's own copy writes it: without a charset, other apps may not read UTF-8.
+      const item = new ClipboardItem({
+        'text/plain': text,
+        'text/html': `<meta charset="utf-8">${html}`
+      })
+      await clipboard.write([item])
+    })
     router.handlePreview('preview:openLink', async (preview, href) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document
       if (document) await links.open(href, document)

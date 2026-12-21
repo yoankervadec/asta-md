@@ -47,6 +47,8 @@ export const Commands = defineCommands({
   undo: { id: 'undo', title: 'Undo', category: 'Edit' },
   redo: { id: 'redo', title: 'Redo', category: 'Edit' },
   selectAll: { id: 'editor.action.selectAll', title: 'Select All', category: 'Edit' },
+  // Copy puts rich text beside the Markdown (markdown.copyRichText); this, the Markdown alone.
+  copyAsMarkdown: { id: 'asta.edit.copyAsMarkdown', title: 'Copy as Markdown', category: 'Edit' },
   find: { id: 'actions.find', title: 'Find', category: 'Edit' },
   replace: { id: 'editor.action.startFindReplaceAction', title: 'Replace', category: 'Edit' },
   findNext: { id: 'editor.action.nextMatchFindAction', title: 'Find Next', category: 'Edit' },

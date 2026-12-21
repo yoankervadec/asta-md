@@ -99,7 +99,9 @@ export abstract class MenuBuilder {
         // Clipboard roles fire real cut/copy/paste events, which the editor handles
         // (including VS Code's "copy the whole line when nothing is selected").
         { role: 'cut' },
+        // Copy puts rich text beside the Markdown in a Markdown document.
         { role: 'copy' },
+        this.command('copyAsMarkdown'),
         { role: 'paste' },
         this.command('selectAll'),
         this.separator,
