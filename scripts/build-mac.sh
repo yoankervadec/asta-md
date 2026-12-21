@@ -41,6 +41,28 @@ else
     || echo "build-mac: note: uncommitted changes are in this build."
 fi
 
+# electron-builder uploads the files in parallel: with no release yet, each upload
+# can make its own, leaving several drafts. Make the one draft first; they all find it.
+draft_release() {
+  version=$(node -p "require('./package.json').version")
+  api=https://api.github.com/repos/yoankervadec/asta-md/releases
+  auth="Authorization: Bearer $GH_TOKEN"
+  # The list holds drafts too, which a lookup by tag does not find.
+  releases=$(curl -fsS -H "$auth" "$api?per_page=100") \
+    || fail "could not list the GitHub releases (is the token still valid?)."
+  if printf '%s' "$releases" | node -e "
+    const releases = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+    process.exit(releases.some((r) => r.tag_name === 'v$version') ? 0 : 1)"; then
+    echo "build-mac: adding to the release v$version."
+    return
+  fi
+  curl -fsS -o /dev/null -H "$auth" -X POST "$api" \
+    -d "{\"tag_name\":\"v$version\",\"name\":\"$version\",\"draft\":true}" \
+    || fail "could not create the draft release v$version."
+  echo "build-mac: made the draft release v$version."
+}
+[ "$PUBLISH" = always ] && draft_release
+
 export APPLE_KEYCHAIN_PROFILE="$PROFILE"
 npm run build
 npx electron-builder --mac --publish "$PUBLISH" -c.forceCodeSigning=true
