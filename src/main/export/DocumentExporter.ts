@@ -78,6 +78,7 @@ export class DocumentExporter {
       components: environment.components,
       environment: environment.name,
       pinned: false,
+      math: environment.settings['markdown.math.enabled'],
       export: options
     })
     this.pages.add(page)

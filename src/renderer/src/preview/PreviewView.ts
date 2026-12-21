@@ -5,6 +5,7 @@ import { isClosingMarker, readOpeningMarker } from '@shared/preview/sourceMarker
 import { matchEnds } from '@shared/preview/matchEnds'
 import { TASK_CHECKBOX_CLASS } from '@shared/preview/taskLists'
 import { CursorMarker } from './CursorMarker'
+import { DiagramRenderer } from './DiagramRenderer'
 import { PreviewScroller } from './PreviewScroller'
 
 /** What the title bar's pin button shows, and what a click on it does. */
@@ -41,6 +42,8 @@ export class PreviewView {
   readonly scrolling: PreviewScroller
   /** Marks the block that holds the editor's cursor. */
   readonly cursor: CursorMarker
+  /** Draws the document's diagrams, after each update. */
+  readonly diagrams: DiagramRenderer
 
   constructor(
     root: HTMLElement,
@@ -67,6 +70,7 @@ export class PreviewView {
     root.append(this.frame)
     this.scrolling = new PreviewScroller(this.scroller, this.content)
     this.cursor = new CursorMarker(this.content, this.scroller)
+    this.diagrams = new DiagramRenderer(this.content)
 
     this.componentStyles = document.createElement('style')
     this.componentStyles.dataset.componentStyles = ''
@@ -169,6 +173,8 @@ export class PreviewView {
       image.setAttribute('src', resources.resolve(image.getAttribute('src') ?? ''))
     }
     this.update(template.content)
+    // Kept blocks keep their pictures; new ones are drawn.
+    this.diagrams.draw()
   }
 
   /**

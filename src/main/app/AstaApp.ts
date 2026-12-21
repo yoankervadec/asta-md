@@ -27,6 +27,7 @@ import { listLinkableFiles, readLinkHeadings } from '../links/linkSuggestions'
 import { ContextMenus } from '../menu/ContextMenus'
 import { createPlatform } from '../platform/createPlatform'
 import { DocumentResourceProtocol, readImageAsDataUrl } from '../protocols/DocumentResourceProtocol'
+import { readPageFont } from '../windows/pages'
 import { SettingsService } from '../settings/SettingsService'
 import { AppStateStore } from '../state/AppStateStore'
 import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
@@ -279,6 +280,7 @@ export class AstaApp {
     router.handle('preview:setCursor', (window, line) => window.preview?.setCursor(line))
     router.handlePreviewPage('preview:getInitialState', (page) => page.initialState)
     router.handleExportPage('preview:readImage', (_page, url) => readImageAsDataUrl(url))
+    router.handleExportPage('preview:readFont', (_page, url) => readPageFont(url))
     router.handleExportPage('preview:exported', (page, html) => page.finish(html))
     router.handlePreview('preview:executeCommand', async (preview, id) => {
       const document = this.windows.targetOf(preview.browserWindow)?.document

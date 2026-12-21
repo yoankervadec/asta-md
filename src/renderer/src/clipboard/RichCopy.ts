@@ -43,9 +43,8 @@ interface PreparedCopy {
  */
 export class RichCopy {
   private readonly code = new CodeHighlighter(languages, tokenClasses)
-  private readonly renderer = new MarkdownItRenderer({
-    highlight: (code, language) => this.code.highlight(code, language)
-  })
+  /** By markdown.math.enabled: math as MathML, which needs no stylesheet. */
+  private readonly renderers = new Map<boolean, MarkdownItRenderer>()
   private prepared: PreparedCopy | undefined
   /** Set while "Copy as Markdown" copies: plain text only. */
   private plainOnly = false
@@ -125,13 +124,25 @@ export class RichCopy {
     // Components' styles stay out: those apps drop stylesheets.
     const { html } = new ComponentExpander(
       this.components.current.components,
-      this.renderer
+      this.renderer(this.settings.current['markdown.math.enabled'])
     ).expand(prepared.source)
     return new RichHtml(
       html,
       new DocumentResources(this.document?.current.filePath ?? null),
       prepared.inline
     )
+  }
+
+  private renderer(math: boolean): MarkdownItRenderer {
+    let renderer = this.renderers.get(math)
+    if (!renderer) {
+      renderer = new MarkdownItRenderer({
+        highlight: (code, language) => this.code.highlight(code, language),
+        math: math ? 'mathml' : undefined
+      })
+      this.renderers.set(math, renderer)
+    }
+    return renderer
   }
 
   private async embedImages(text: string, rich: RichHtml): Promise<void> {

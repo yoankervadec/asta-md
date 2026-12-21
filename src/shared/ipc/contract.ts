@@ -333,6 +333,8 @@ export interface PreviewInitialState {
   readonly environment: string | null
   /** The preview window is kept on top (it is pinned apart from its document). */
   readonly pinned: boolean
+  /** `$...$` and `$$...$$` render as math (markdown.math.enabled). */
+  readonly math: boolean
   /**
    * Set for a hidden page that renders the document once, for export: it sends
    * the result back (`preview:exported`) once its code blocks are highlighted.
@@ -368,6 +370,12 @@ export interface PreviewApi {
    * Export pages only.
    */
   'preview:readImage': (url: string) => string | null
+  /**
+   * A font the page's stylesheets load (KaTeX's), by its URL, as a data: URL to
+   * embed in an export; null for a URL that is no font of the app's pages.
+   * Export pages only.
+   */
+  'preview:readFont': (url: string) => string | null
   /** The export page's result: a standalone HTML page. Export pages only. */
   'preview:exported': (html: string) => void
 }
@@ -391,6 +399,8 @@ export interface PreviewEvents {
   'preview:environment': (name: string | null) => void
   /** The preview window was pinned or unpinned. */
   'preview:pinned': (pinned: boolean) => void
+  /** markdown.math.enabled, for this document, after any settings change. */
+  'preview:math': (enabled: boolean) => void
 }
 
 /** The preview answers no requests from main. */

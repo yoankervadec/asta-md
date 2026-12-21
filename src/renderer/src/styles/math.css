@@ -1,0 +1,6 @@
+/*
+ * KaTeX's stylesheet and fonts, for math in the preview (MarkdownItRenderer,
+ * `math: 'html'`), in the `app` layer with the rest of the app's CSS, so the
+ * user's preview.css wins over it.
+ */
+@import 'katex/dist/katex.min.css' layer(app);

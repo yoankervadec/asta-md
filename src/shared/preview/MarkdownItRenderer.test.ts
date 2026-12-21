@@ -48,6 +48,65 @@ describe('MarkdownItRenderer', () => {
   })
 })
 
+describe('footnotes', () => {
+  it('links a reference to its note, listed at the end', () => {
+    const html = markdown.render('Text[^1] and more.\n\n[^1]: The note.\n\nAfter.')
+    expect(html).toContain('<a href="#fn1" id="fnref1">')
+    expect(html.indexOf('After.')).toBeLessThan(html.indexOf('The note.'))
+  })
+
+  it('gives the notes no line markers: they are out of the order of the text', () => {
+    const marked = new MarkdownItRenderer({ sourceMarkers: true })
+    const lines = { range: (from: number, to: number) => ({ from, to }) }
+    const html = marked.render('Text[^1]\n\n[^1]: The note.\n\nAfter.', lines)
+    expect(html).toContain('<!--asta-lines 4-5--><p>After.</p>')
+    const notes = html.slice(html.indexOf('<section'))
+    expect(notes).not.toContain('asta-lines')
+  })
+})
+
+describe('math', () => {
+  const math = new MarkdownItRenderer({ math: 'html' })
+
+  it('renders inline and display math with KaTeX', () => {
+    expect(math.render('Area $\\pi r^2$.')).toContain('class="katex"')
+    expect(math.render('$$\nx^2\n$$')).toContain('class="katex-display"')
+  })
+
+  it('leaves prices alone', () => {
+    expect(math.render('From $5 to $10.')).toBe('<p>From $5 to $10.</p>\n')
+  })
+
+  it('shows an error in place of a formula it cannot read', () => {
+    expect(math.render('$\\frac{$')).toContain('katex-error')
+  })
+
+  it('writes MathML alone when asked', () => {
+    const html = new MarkdownItRenderer({ math: 'mathml' }).render('$x$')
+    expect(html).toContain('<math')
+    expect(html).not.toContain('katex-html')
+  })
+
+  it('is off unless asked', () => {
+    expect(markdown.render('$x$')).toBe('<p>$x$</p>\n')
+  })
+})
+
+describe('diagrams', () => {
+  it('leaves a Mermaid fence as a placeholder showing its source', () => {
+    const html = new MarkdownItRenderer({ diagrams: true }).render('```mermaid\nA-->B\n```')
+    expect(html).toBe(
+      '<div class="asta-diagram" data-diagram="mermaid"><pre><code>A--&gt;B\n</code></pre></div>\n'
+    )
+  })
+
+  it('renders it as code otherwise, and other fences as code', () => {
+    expect(markdown.render('```mermaid\nA\n```')).toContain('<pre><code class="language-mermaid">')
+    const diagrams = new MarkdownItRenderer({ diagrams: true })
+    expect(diagrams.render('```js\nA\n```')).toContain('<pre><code class="language-js">')
+  })
+})
+
 describe('the preview pipeline (ComponentExpander + markdown-it)', () => {
   it('leaves the front matter out', () => {
     expect(preview('---\ntitle: T\n---\n\nBody')).toBe('<p>Body</p>\n')

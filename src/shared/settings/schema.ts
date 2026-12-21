@@ -172,6 +172,14 @@ export const settingsSchema = z.object({
       'Double-click in the preview to switch to the editor, with the cursor on what was ' +
         'clicked.'
     ),
+  'markdown.math.enabled': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Show $...$ and $$...$$ as math (KaTeX) in the preview, exports and rich text ' +
+        'copied. Prices such as "$5 to $10" stay text (a closing dollar cannot follow a ' +
+        'space or come before a digit); write \\$ for a dollar that must stay text.'
+    ),
   'markdown.copyRichText': z
     .boolean()
     .default(true)

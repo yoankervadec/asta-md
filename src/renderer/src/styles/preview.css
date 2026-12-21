@@ -211,6 +211,68 @@
     max-width: 100%;
   }
 
+  /* ---------------------------------------------------------- Footnotes */
+
+  .preview-content .footnote-ref {
+    font-size: 0.75em;
+    line-height: 0;
+  }
+
+  .preview-content .footnote-ref a {
+    text-decoration: none;
+  }
+
+  .preview-content .footnotes {
+    font-size: 0.875em;
+    color: var(--preview-quote);
+  }
+
+  .preview-content .footnote-backref {
+    text-decoration: none;
+  }
+
+  /* --------------------------------------------------------------- Math */
+
+  /* Display math wider than the page scrolls, rather than overflowing it. */
+  .preview-content .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .preview-content .katex-error {
+    color: var(--syntax-tag);
+  }
+
+  /* ----------------------------------------------------------- Diagrams */
+
+  /* A diagram (diagrams.ts): its source until it is drawn, then the picture. */
+  .preview-content .asta-diagram {
+    margin: 0 0 1em;
+  }
+
+  .preview-content .asta-diagram > svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  /* Mermaid's message points at the error under the line it quotes: keep its spaces. */
+  .preview-content .asta-diagram__error {
+    margin: -0.5em 0 0;
+    font-family: var(--preview-code-font-family);
+    font-size: 0.8125em;
+    white-space: pre-wrap;
+    color: var(--syntax-tag);
+  }
+
+  /* An export is read in either scheme, its diagrams drawn for light: on white. */
+  .preview-export .asta-diagram > svg {
+    padding: 12px;
+    border-radius: 6px;
+    background: #fff;
+  }
+
   /* ------------------------------------------------------------- Export */
 
   /*
@@ -244,7 +306,7 @@
       padding: 0;
     }
 
-    .preview-content :is(pre, blockquote, table, img) {
+    .preview-content :is(pre, blockquote, table, img, .asta-diagram, .katex-display) {
       break-inside: avoid;
     }
 

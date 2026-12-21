@@ -25,7 +25,8 @@ src/
                    a document can use), ComponentCallParser, Template, ComponentExpander,
                    ComponentDocument (whole-document checks, completion context),
                    MappedText (expanded text that knows its document lines)
-    preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
+    preview/       MarkdownItRenderer (the preview's MarkdownRenderer: footnotes, math),
+                   diagrams (placeholders for the page to draw), DocumentResources
                    (where a document's images are), ScrollMap (scroll sync: a line <->
                    a height in the page), sourceMarkers (the line markers in its HTML),
                    matchEnds (what a preview update can keep), taskLists (task
@@ -93,7 +94,9 @@ src/
     preview/       PreviewSync (editor side: the text, and scrolling both ways, while a
                    preview is open); PreviewPage (the preview page's composition root),
                    PreviewView, PreviewScroller (follows the editor, reports its own
-                   scrolling), CursorMarker (the editor's cursor block), markedBlocks
+                   scrolling), CursorMarker (the editor's cursor block), markedBlocks,
+                   DiagramRenderer (draws Mermaid diagrams), PageExport and
+                   exportFonts (the standalone page of an export)
     settings/      SettingsStore, AppearanceController (settings -> CSS variables),
                    UserStyleController (injects editor.css)
     styles/        App CSS, all inside the `app` cascade layer
@@ -191,13 +194,9 @@ findings into the sections below.
 7. **Copy as rich text.** Done (`clipboard/RichCopy.ts`). Copy and Cut put HTML beside
    the plain text (`markdown.copyRichText`); "Copy as Markdown" copies the plain
    text alone. No command for the whole document: Select All, then Copy.
-8. **Footnotes, math and diagrams in the preview.** markdown-it plugins for
-   footnotes (`[^1]`), math (`$...$`, `$$...$$`, KaTeX) and Mermaid diagrams
-   (` ```mermaid `). Check each against the scroll sync's line markers, the
-   incremental update (`matchEnds`), and Export: KaTeX's fonts are loaded by CSS
-   `url()`, which an export would have to embed; Mermaid renders asynchronously,
-   which the export page must wait for, like code parsers. The editor could
-   highlight math as code. Decide whether each is a setting.
+8. **Footnotes, math and diagrams in the preview.** Done (Preview: Footnotes, Math,
+   Diagrams). Only math is a setting (`markdown.math.enabled`): dollars appear in
+   prose. Not done: highlighting math in the editor.
 
 ## Principles
 
@@ -583,12 +582,48 @@ plain, and the page renders again once its parser is there (`onDidLoad`). The
 last 200 highlighted blocks are kept, so typing elsewhere parses no code again.
 A block with no language, or an unknown one, stays plain.
 
+**Footnotes.** `Text[^1]` and `[^1]: A note.` (markdown-it-footnote, always on):
+the notes are listed at the end of the page, linked both ways (`#fn1`, `#fnref1`,
+followed by `revealId` like headings). They get no line markers: they are out of
+the order of the text, and the ScrollMap keeps only blocks in order, so one at
+the end would push out every block after its line. Their lines in the editor
+map between the blocks around them.
+
+**Math.** `$...$` and `$$...$$` (`@vscode/markdown-it-katex`, KaTeX), when
+`markdown.math.enabled` (the default; VS Code's name). Prices stay text: a
+closing dollar cannot follow a space or come before a digit, so "$5 to $10" is
+no formula; `\$` keeps any dollar. A formula KaTeX cannot read shows its error
+in its place. The setting reaches the page in its initial state and with
+`preview:math`, which renders again with a new renderer. KaTeX's stylesheet
+(`styles/math.css`) is imported into the `app` layer, so preview.css wins over
+it. Its fonts load by CSS `url()`, which an export cannot reach: the export
+page embeds the fonts it used (`document.fonts`, loaded ones; `exportFonts.ts`),
+the WOFF2 of each, read by main from the app's own pages (`preview:readFont`,
+`readPageFont`: fonts inside the bundle or the dev server only). Rich text copied
+renders math as MathML alone (`math: 'mathml'`), which needs no stylesheet. One
+KaTeX: an `overrides` entry in package.json makes the plugin use ours.
+
+**Diagrams.** A ` ```mermaid ` fence renders as a placeholder showing its
+source (`diagrams.ts`), which `DiagramRenderer` draws after each update: Mermaid
+is loaded the first time a page has a diagram (it is large, in chunks of its
+own), and draws one diagram at a time, `securityLevel: 'strict'`, in the page's
+font, in its `dark` theme when the system is dark (drawn again when that
+changes). The source stays in the placeholder, hidden; a source Mermaid cannot
+read stays shown, with the error below it. Pictures are cached by source and
+theme (50), and the incremental update keeps unchanged blocks with their
+pictures, so typing elsewhere draws nothing again. The scroll sync follows a
+picture's arrival like an image's (a resize). Mermaid's `--mermaid-*` CSS
+variables restyle diagrams from preview.css. Outside the preview (rich text
+copied), a diagram is its code block.
+
 **Export.** Export as HTML and Export as PDF (File menu) start from one standalone
 page, made by the preview page itself so an export looks like the preview:
 `DocumentExporter` opens it hidden (`ExportPage`), with `export` in its initial
-state. The page renders once, waits for its code parsers, and sends back
+state. The page renders once, waits for its code parsers and diagrams (drawn
+in the light theme, on white: an export is read in either scheme), and sends back
 (`preview:exported`) its content without line markers, inside every stylesheet it
-uses as text (built-in, components', the user's: `stylesText`), its images from disk
+uses as text (built-in, components', the user's: `stylesText`; the fonts it used
+embedded, see Math), its images from disk
 embedded as data: URLs (`preview:readImage`, by the resource protocol's rules; web
 images stay links). The page allows no script, as the preview. HTML writes that
 page, which follows the reader's light or dark scheme; PDF prints it from a hidden

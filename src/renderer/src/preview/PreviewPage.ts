@@ -35,15 +35,9 @@ export class PreviewPage {
   private readonly userStyles: UserStyleController
   /** Code blocks coloured as in the editor, with the editor's parsers. */
   private readonly code = new CodeHighlighter(languages, tokenClasses)
-  /**
-   * Marks each block with its lines in the document, for the scroll sync, gives
-   * headings ids, for links to them, and highlights code blocks.
-   */
-  private readonly markdown: MarkdownRenderer = new MarkdownItRenderer({
-    sourceMarkers: true,
-    headingIds: true,
-    highlight: (code, language) => this.code.highlight(code, language)
-  })
+  private markdown: MarkdownRenderer
+  /** Whether `markdown` renders math (markdown.math.enabled). */
+  private math: boolean
   private text: string
   private components: ComponentSet
   /** Where the document's images are: its folder. */
@@ -56,6 +50,8 @@ export class PreviewPage {
 
   private constructor(bridge: PreviewBridge, root: HTMLElement, initial: PreviewInitialState) {
     this.text = initial.text
+    this.math = initial.math
+    this.markdown = this.createRenderer()
     this.components = ComponentSet.fromSources(initial.components)
     const toggleAlwaysOnTop = Commands.toggleAlwaysOnTop.id
     this.view = new PreviewView(root, initial.os, {
@@ -69,6 +65,8 @@ export class PreviewPage {
     this.resources = new DocumentResources(initial.document.filePath)
     this.view.setEnvironment(initial.environment)
     this.userStyles = new UserStyleController(initial.styles)
+    // An export is read in either scheme, or printed: its diagrams are drawn for white.
+    if (initial.export) this.view.diagrams.setScheme('light')
     this.view.cursor.show(initial.cursor)
     this.render()
     this.view.scrolling.follow(initial.scroll, false)
@@ -104,6 +102,12 @@ export class PreviewPage {
     })
     bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
     bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
+    bridge.on('preview:math', (math) => {
+      if (math === this.math) return
+      this.math = math
+      this.markdown = this.createRenderer()
+      this.render()
+    })
 
     if (initial.export) void this.export(bridge, initial, initial.export)
   }
@@ -117,11 +121,29 @@ export class PreviewPage {
     // Code in a language not loaded yet rendered plain: wait for its parser.
     await this.code.whenLoaded()
     this.render()
+    await this.view.diagrams.whenDrawn()
     const title = initial.document.displayName.replace(/\.[^.]+$/, '')
-    const html = await new PageExport(this.view, (url) =>
-      bridge.invoke('preview:readImage', url)
+    const html = await new PageExport(
+      this.view,
+      (url) => bridge.invoke('preview:readImage', url),
+      (url) => bridge.invoke('preview:readFont', url)
     ).build(title, initial.environment, options)
     await bridge.invoke('preview:exported', html)
+  }
+
+  /**
+   * Marks each block with its lines in the document, for the scroll sync, gives
+   * headings ids, for links to them, highlights code blocks, leaves diagrams
+   * to draw, and renders math if the setting says so.
+   */
+  private createRenderer(): MarkdownRenderer {
+    return new MarkdownItRenderer({
+      sourceMarkers: true,
+      headingIds: true,
+      highlight: (code, language) => this.code.highlight(code, language),
+      math: this.math ? 'html' : undefined,
+      diagrams: true
+    })
   }
 
   /** `scroll`: where the editor stands in the text, when known. */

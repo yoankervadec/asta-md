@@ -1,7 +1,11 @@
+import markdownItKatex from '@vscode/markdown-it-katex'
+import katex from 'katex'
 import MarkdownIt, { type Env, type Token } from 'markdown-it'
+import markdownItFootnote from 'markdown-it-footnote'
 import type { MarkdownRenderer } from '../components/ComponentExpander'
 import type { LineRange, SourceLines } from '../components/MappedText'
 import { HeadingSlugger } from '../markdown/headingSlug'
+import { diagramPlaceholder, isDiagramLanguage } from './diagrams'
 import { CLOSING_MARKER, openingMarker } from './sourceMarkers'
 import { taskLists } from './taskLists'
 
@@ -22,6 +26,18 @@ export interface MarkdownItRendererOptions {
    * it as plain text. `language` is the first word of the fence's info string.
    */
   readonly highlight?: (code: string, language: string) => string | undefined
+  /**
+   * Render `$...$` and `$$...$$` as math, with KaTeX: 'html' for a page with
+   * KaTeX's stylesheet (MathML beside it, for screen readers), 'mathml' for
+   * one without (rich text copied: MathML alone needs no stylesheet). Absent:
+   * dollars are text.
+   */
+  readonly math?: 'html' | 'mathml'
+  /**
+   * Leave diagram fences (```` ```mermaid ````) as placeholders for the page to
+   * draw (diagrams.ts); without, they are code blocks.
+   */
+  readonly diagrams?: boolean
 }
 
 /**
@@ -54,6 +70,17 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     this.highlightCode = options.highlight
     // "- [ ] to do" and "- [x] done" as checkboxes, as on GitHub.
     this.markdownIt.use(taskLists)
+    // "Text[^1]" and "[^1]: A note.", listed at the end of the page.
+    this.markdownIt.use(markdownItFootnote)
+    if (options.math) {
+      this.markdownIt.use(markdownItKatex, {
+        katex,
+        // Passed on to KaTeX. Its errors show in the page, in place of the formula.
+        output: options.math === 'html' ? 'htmlAndMathml' : 'mathml',
+        throwOnError: false
+      } as Parameters<typeof markdownItKatex>[1])
+    }
+    if (options.diagrams) this.renderDiagramFences()
     // markdown-it drops links to file: URLs by default; images on disk are part of
     // a note, and the page resolves them (DocumentResources). Script URLs stay out.
     const validateLink = this.markdownIt.validateLink.bind(this.markdownIt)
@@ -68,16 +95,31 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     return this.markdownIt.renderer.render(tokens, this.markdownIt.options, env)
   }
 
+  /** Diagram fences as placeholders; other fences as before. */
+  private renderDiagramFences(): void {
+    const rules = this.markdownIt.renderer.rules
+    const fence = rules.fence!
+    rules.fence = (tokens, i, options, env, renderer) => {
+      const language = tokens[i].info.trim().split(/\s+/)[0]
+      if (!isDiagramLanguage(language)) return fence(tokens, i, options, env, renderer)
+      return diagramPlaceholder(language, tokens[i].content)
+    }
+  }
+
   /**
    * markdown-it's own render loop (Renderer.render), with each block that has a
    * line map surrounded by markers naming its document lines. Hidden blocks (the
    * paragraphs of a tight list) render nothing and get none: their item has them.
+   *
+   * Footnotes get none either: they are listed at the end of the page, wherever
+   * they are written, and the scroll sync needs blocks in the order of the text.
    */
   private renderMarked(tokens: Token[], env: Env, lines: SourceLines): string {
     const renderer = this.markdownIt.renderer
     const options = this.markdownIt.options
     /** The lines of each block opened and not yet closed; undefined: no markers. */
     const open: (LineRange | undefined)[] = []
+    let inFootnotes = false
     let result = ''
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i]
@@ -86,11 +128,13 @@ export class MarkdownItRenderer implements MarkdownRenderer {
         result += renderer.renderInline(token.children ?? [], options, env)
         continue
       }
+      if (token.type === 'footnote_block_open') inFootnotes = true
+      if (token.type === 'footnote_block_close') inFootnotes = false
       const html = rule
         ? rule(tokens, i, options, env, renderer)
         : renderer.renderToken(tokens, i, options)
       const range =
-        token.block && !token.hidden && token.map
+        token.block && !token.hidden && token.map && !inFootnotes
           ? lines.range(token.map[0], token.map[1])
           : undefined
       if (token.nesting === 1) {

@@ -97,6 +97,7 @@ export class PreviewWindow implements AppWindow {
         this.page.emit('preview:styles', environment.previewStyles)
         this.page.emit('preview:components', environment.components)
         this.page.emit('preview:environment', environment.name)
+        this.page.emit('preview:math', environment.settings['markdown.math.enabled'])
       })
     )
     this.wireWindowEvents()
@@ -115,6 +116,7 @@ export class PreviewWindow implements AppWindow {
       components: environment.components,
       environment: environment.name,
       pinned: this.pin.pinned,
+      math: environment.settings['markdown.math.enabled'],
       export: null
     }
   }
