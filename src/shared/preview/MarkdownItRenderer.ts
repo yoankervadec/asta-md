@@ -3,6 +3,7 @@ import type { MarkdownRenderer } from '../components/ComponentExpander'
 import type { LineRange, SourceLines } from '../components/MappedText'
 import { HeadingSlugger } from '../markdown/headingSlug'
 import { CLOSING_MARKER, openingMarker } from './sourceMarkers'
+import { taskLists } from './taskLists'
 
 export interface MarkdownItRendererOptions {
   /**
@@ -51,6 +52,8 @@ export class MarkdownItRenderer implements MarkdownRenderer {
     this.sourceMarkers = options.sourceMarkers ?? false
     this.headingIds = options.headingIds ?? false
     this.highlightCode = options.highlight
+    // "- [ ] to do" and "- [x] done" as checkboxes, as on GitHub.
+    this.markdownIt.use(taskLists)
     // markdown-it drops links to file: URLs by default; images on disk are part of
     // a note, and the page resolves them (DocumentResources). Script URLs stay out.
     const validateLink = this.markdownIt.validateLink.bind(this.markdownIt)

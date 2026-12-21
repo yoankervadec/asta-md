@@ -278,6 +278,7 @@ export class AstaApp {
     router.handlePreview('preview:revealInEditor', (preview, target) =>
       preview.requestReveal(target)
     )
+    router.handlePreview('preview:setTask', (preview, toggle) => preview.requestTask(toggle))
   }
 
   private registerCommands(contributions: readonly CommandContribution[]): void {

@@ -7,7 +7,8 @@ import type {
   PreviewEvents,
   PreviewInitialState,
   PreviewRequests,
-  SourceTarget
+  SourceTarget,
+  TaskToggle
 } from '@shared/ipc/contract'
 import type { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
@@ -56,6 +57,9 @@ export class PreviewWindow implements AppWindow {
   private readonly didRequestReveal = new Emitter<SourceTarget>()
   /** The user double-clicked the preview: that place, to show in the editor. */
   readonly onDidRequestReveal = this.didRequestReveal.event
+  private readonly didRequestTask = new Emitter<TaskToggle>()
+  /** The user clicked a task's checkbox: the box to change in the text. */
+  readonly onDidRequestTask = this.didRequestTask.event
 
   constructor(
     options: PreviewWindowOptions,
@@ -159,6 +163,11 @@ export class PreviewWindow implements AppWindow {
     this.didRequestReveal.fire(target)
   }
 
+  /** The user clicked a task's checkbox in the preview page (reported by the page). */
+  requestTask(toggle: TaskToggle): void {
+    this.didRequestTask.fire(toggle)
+  }
+
   /** The editor was scrolled: the preview follows (null: it stops following). */
   setScroll(scroll: SourceScrollPosition | null): void {
     this.scroll = scroll
@@ -189,6 +198,7 @@ export class PreviewWindow implements AppWindow {
       this.didClose.dispose()
       this.didScroll.dispose()
       this.didRequestReveal.dispose()
+      this.didRequestTask.dispose()
     })
     keepPageInPlace(win.webContents)
   }

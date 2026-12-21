@@ -14,7 +14,8 @@ src/
                    table/ (MarkdownTable model, TableEditor for Tab/Enter editing),
                    list/ (ListEditor: Tab/Shift+Tab nest and unnest list items),
                    headingSlug (GitHub-style heading anchors), headings (a text's
-                   headings and their anchors, outside the editor)
+                   headings and their anchors, outside the editor), taskItem (a
+                   task item's box: "[ ]", "[x]")
     links/         LinkTarget: where a link goes (a heading, the web, a file);
                    linkDestination (the destination being typed, path encoding)
     text/          TextDiff (text -> minimal edits), displayWidth, LineIndex (offset -> line)
@@ -27,7 +28,8 @@ src/
     preview/       MarkdownItRenderer (the preview's MarkdownRenderer), DocumentResources
                    (where a document's images are), ScrollMap (scroll sync: a line <->
                    a height in the page), sourceMarkers (the line markers in its HTML),
-                   matchEnds (what a preview update can keep)
+                   matchEnds (what a preview update can keep), taskLists (task
+                   items as checkboxes)
     syntax/        tokenClasses (the tok-* classes of highlighted code), CodeHighlighter
                    (the preview's code blocks, with the editor's parsers)
     events/        Emitter<T>, Disposable
@@ -78,7 +80,8 @@ src/
                    following the preview), outline (headings), reveal (taking the
                    cursor somewhere), links + LinkFollower (Cmd+click), LinkAssist
                    (suggestions in a link's destination), ImagePaster,
-                   writingModes (typewriter, focus), wordCount (prose only)
+                   writingModes (typewriter, focus), wordCount (prose only),
+                   taskItems (ticking a box clicked in the preview)
     shortcuts/     ShortcutCatalog (every shortcut, by category, filtered),
                    ShortcutSheet (the Keyboard Shortcuts overlay)
     format/        DocumentFormatter (applies the formatter as one undoable edit)
@@ -178,7 +181,7 @@ findings into the sections below.
    All" (VS Code ids: `editor.foldLevel1`..., `editor.foldAll`, `editor.unfoldAll`),
    with VS Code's Cmd+K Cmd+1... chords where free. Uses the heading folds of
    `editor/folding.ts`; a cursor a fold would hide moves to its heading.
-6. **Task lists.** `- [ ]` and `- [x]` render as checkboxes in the preview (a
+6. **Task lists.** Done (`preview/taskLists.ts`). `- [ ]` and `- [x]` render as checkboxes in the preview (a
    markdown-it plugin or rule), and in exports, disabled there. A click in the
    preview sends its source line (as `preview:revealInEditor` does) and the editor
    toggles the box in the text, as one undoable edit, without moving the cursor.
@@ -561,6 +564,14 @@ lines: a wrapped paragraph maps to its lines in proportion).
 **Links.** Headings get GitHub-style ids (`headingIds`, `HeadingSlugger`). A click on
 `#anchor` glides the preview there (the editor follows); every other link goes to
 main (`preview:openLink`, `LinkOpener`), as from the editor.
+
+**Task lists.** `- [ ]` and `- [x]` items render as checkboxes (`taskLists`, a
+markdown-it rule, with GitHub's classes). A click on one changes the text, not
+the box: the page sends its item's line, read from the marker before the `<li>`,
+and the state asked for (`preview:setTask`); main passes it to the editor
+(`editor:setTask`), which changes that one character as one undoable edit,
+without moving the cursor, and only if the line still holds a task whose box
+says otherwise. The next render shows it. Exports disable the checkboxes.
 
 **Code blocks.** `CodeHighlighter` colours fenced code with the editor's parsers
 (`@codemirror/language-data`) and classes (`tokenClasses`), so code looks the

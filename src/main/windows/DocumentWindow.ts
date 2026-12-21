@@ -357,6 +357,8 @@ export class DocumentWindow implements AppWindow {
       this.focus()
       this.renderer.emit('editor:reveal', target)
     })
+    // The editor changes the text; the window keeps its focus where it is.
+    preview.onDidRequestTask((toggle) => this.renderer.emit('editor:setTask', toggle))
     preview.onDidClose(() => {
       this.previewWindow = undefined
       this.publishWindowState()

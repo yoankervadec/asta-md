@@ -6,6 +6,7 @@ import type { EditorController } from '../editor/EditorController'
 import type { EditorScroller } from '../editor/EditorScroller'
 import type { EditorStatus } from '../editor/EditorStatus'
 import { positionOfLine, revealPosition } from '../editor/reveal'
+import { setTaskEdit } from '../editor/taskItems'
 import type { SettingsStore } from '../settings/SettingsStore'
 import type { WindowStateStore } from '../window/WindowStateStore'
 
@@ -25,6 +26,8 @@ const DELAY_MS = 150
  *   place as the text changes.
  * - The user scrolls the preview (preview:scrolled): the editor follows
  *   (EditorScroller), until the user touches the editor.
+ * - A task's checkbox clicked in the preview (editor:setTask) ticks or clears
+ *   its box in the text, without moving the cursor.
  * - A double-click in the preview (editor:reveal, sent once main has focused
  *   this window) puts the cursor there. The editor leads from then on: it
  *   scrolls only if the place is out of view, and the preview follows.
@@ -77,6 +80,13 @@ export class PreviewSync {
       const pos = positionOfLine(editor.document, line, text, before)
       revealPosition(editor, pos, 'nearest')
       editor.focus()
+    })
+    bridge.on('editor:setTask', (toggle) => {
+      const edit = setTaskEdit(editor.document, toggle)
+      if (!edit) return
+      editor.apply(edit)
+      // A click answers at once, without the pause meant for typing.
+      if (this.open) this.sendText()
     })
   }
 

@@ -1,5 +1,6 @@
 import type { PageExportOptions } from '@shared/ipc/contract'
 import { DOCUMENT_RESOURCE_SCHEME } from '@shared/preview/DocumentResources'
+import { TASK_CHECKBOX_CLASS } from '@shared/preview/taskLists'
 import type { PreviewView } from './PreviewView'
 import { standalonePage, stylesText } from './standalonePage'
 
@@ -24,6 +25,10 @@ export class PageExport {
     options: PageExportOptions
   ): Promise<string> {
     const content = this.view.exportContent()
+    // Nothing in an export can change the text: its task checkboxes only show.
+    for (const box of content.querySelectorAll(`input.${TASK_CHECKBOX_CLASS}`)) {
+      box.setAttribute('disabled', '')
+    }
     await this.embedImages(content)
     return standalonePage({
       title,

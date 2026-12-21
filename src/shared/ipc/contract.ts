@@ -100,6 +100,14 @@ export interface SourceTarget {
   readonly before?: string
 }
 
+/** A checkbox of a task list, clicked in the preview. */
+export interface TaskToggle {
+  /** 0-based document line of its item. */
+  readonly line: number
+  /** The state to give it: the opposite of what the preview showed. */
+  readonly done: boolean
+}
+
 export interface WindowState {
   readonly alwaysOnTop: boolean
   /** The document's preview window is open. */
@@ -279,6 +287,8 @@ export interface RendererEvents {
   'editor:reveal': (target: SourceTarget) => void
   /** Show a heading, by its anchor (a link to "this-file.md#heading" was followed). */
   'editor:revealHeading': (fragment: string) => void
+  /** A task's checkbox was clicked in the preview: the editor ticks or clears its box. */
+  'editor:setTask': (toggle: TaskToggle) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -337,6 +347,8 @@ export interface PreviewApi {
    * focuses the document window if its setting says so.
    */
   'preview:revealInEditor': (target: SourceTarget) => void
+  /** A task's checkbox was clicked: its document line, for the editor to change the box. */
+  'preview:setTask': (toggle: TaskToggle) => void
   /** A link was clicked in the preview, other than to the page's own headings. */
   'preview:openLink': (href: string) => void
   /**

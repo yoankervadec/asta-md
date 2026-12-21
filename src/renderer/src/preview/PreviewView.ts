@@ -1,8 +1,9 @@
-import type { DocumentInfo, SourceTarget } from '@shared/ipc/contract'
+import type { DocumentInfo, SourceTarget, TaskToggle } from '@shared/ipc/contract'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
 import type { DocumentResources } from '@shared/preview/DocumentResources'
 import { isClosingMarker, readOpeningMarker } from '@shared/preview/sourceMarkers'
 import { matchEnds } from '@shared/preview/matchEnds'
+import { TASK_CHECKBOX_CLASS } from '@shared/preview/taskLists'
 import { CursorMarker } from './CursorMarker'
 import { PreviewScroller } from './PreviewScroller'
 
@@ -96,6 +97,22 @@ export class PreviewView {
     const target = this.content.querySelector(`[id="${CSS.escape(id)}"]`)
     if (target) this.scrolling.reveal(target)
     return target !== null
+  }
+
+  /**
+   * A task's checkbox was clicked: its item's document line, and the state the
+   * click asks for. The box itself does not change: the text does, in the
+   * editor, and the page shows it with the next render.
+   */
+  onDidClickTask(listener: (toggle: TaskToggle) => void): void {
+    this.content.addEventListener('click', (event) => {
+      const box = event.target
+      if (!(box instanceof HTMLInputElement) || !box.classList.contains(TASK_CHECKBOX_CLASS)) return
+      // During the click, `checked` already holds the new state; this puts it back.
+      event.preventDefault()
+      const line = itemLine(box)
+      if (line !== undefined) listener({ line, done: box.checked })
+    })
   }
 
   /** The user double-clicked the document: the line there, and the word it selected. */
@@ -296,4 +313,18 @@ function copyMarkers(kept: Node, next: Node): void {
   ) {
     if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue
   }
+}
+
+/**
+ * The first document line of the list item holding `element`, from the marker
+ * just before the item (sourceMarkers.ts). Undefined without one: a list in
+ * raw HTML, or in a page rendered without markers.
+ */
+function itemLine(element: Element): number | undefined {
+  const item = element.closest('li')
+  for (let node = item?.previousSibling; node; node = node.previousSibling) {
+    if (node instanceof Comment) return readOpeningMarker(node.data)?.from
+    if (!(node instanceof Text) || node.data.trim()) return undefined
+  }
+  return undefined
 }

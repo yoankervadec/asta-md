@@ -82,6 +82,7 @@ export class PreviewPage {
     bridge.on('preview:scroll', (scroll) => this.view.scrolling.follow(scroll))
     this.view.scrolling.onDidScroll((scroll) => void bridge.invoke('preview:didScroll', scroll))
     this.view.onDidDoubleClick((target) => void bridge.invoke('preview:revealInEditor', target))
+    this.view.onDidClickTask((toggle) => void bridge.invoke('preview:setTask', toggle))
     this.view.onDidClickLink((href) => {
       const target = parseLinkTarget(href)
       if (target?.kind !== 'heading') return void bridge.invoke('preview:openLink', href)
