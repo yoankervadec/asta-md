@@ -12,7 +12,7 @@ import {
   simplifySelection,
   undo
 } from '@codemirror/commands'
-import { foldAll, foldCode, unfoldAll, unfoldCode } from '@codemirror/language'
+import { foldAll, unfoldAll, unfoldCode } from '@codemirror/language'
 import { findNext, findPrevious, openSearchPanel, selectNextOccurrence } from '@codemirror/search'
 import type { Command } from '@codemirror/view'
 import { Commands, type CommandKey } from '@shared/commands/commands'
@@ -27,7 +27,7 @@ import {
   toggleCommentInside
 } from '../editor/editingCommands'
 import type { EditorController } from '../editor/EditorController'
-import { foldHeadingLevel } from '../editor/folding'
+import { foldEnclosing, foldHeadingLevel } from '../editor/folding'
 import type { EditorOptions } from '../editor/EditorOptions'
 import { listIndent, listOutdent } from '../editor/listCommands'
 import { tableNewRow, tableNextCell, tablePreviousCell } from '../editor/tableCommands'
@@ -66,7 +66,7 @@ const EDITOR_COMMANDS: Partial<Record<CommandKey, Command>> = {
   insertCursorBelow: addCursorVertically(true),
   removeSecondaryCursors: simplifySelection,
 
-  fold: foldCode,
+  fold: foldEnclosing,
   unfold: unfoldCode,
   foldAll,
   unfoldAll,

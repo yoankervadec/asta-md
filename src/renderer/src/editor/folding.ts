@@ -64,20 +64,61 @@ export function foldHeadingLevel(level: number): StateCommand {
   }
 }
 
+/**
+ * "Fold", as in VS Code: folds the innermost region holding each cursor (the
+ * section it is in, or a code block or quote inside it), not only one
+ * starting on the cursor's line as CodeMirror's `foldCode` does. A region folded
+ * already is skipped, so folding again folds the next one out. A cursor the fold
+ * hides moves to the end of the fold's first line.
+ */
+export const foldEnclosing: StateCommand = ({ state, dispatch }) => {
+  const ranges: FoldRange[] = []
+  for (const range of state.selection.ranges) {
+    const fold = enclosingFold(state, range.head)
+    if (fold && !ranges.some((r) => r.from === fold.from && r.to === fold.to)) ranges.push(fold)
+  }
+  if (ranges.length === 0) return false
+  dispatch(
+    state.update({
+      effects: ranges.map((range) => foldEffect.of(range)),
+      selection: outsideFolds(state.selection, ranges),
+      scrollIntoView: true
+    })
+  )
+  return true
+}
+
+/**
+ * The innermost foldable range, not folded yet, that starts on the line of `pos`
+ * or on a line above it and reaches that line. Ranges start at the end of their
+ * first line, so walking up from `pos` meets the innermost first.
+ */
+function enclosingFold(state: EditorState, pos: number): FoldRange | undefined {
+  const target = state.doc.lineAt(pos)
+  for (let number = target.number; number >= 1; number--) {
+    const line = state.doc.line(number)
+    const range = foldable(state, line.from, line.to)
+    if (range && range.to >= target.from && !isFolded(state, range)) return range
+  }
+  return undefined
+}
+
+function isFolded(state: EditorState, range: FoldRange): boolean {
+  let folded = false
+  foldedRanges(state).between(range.from, range.to, (from, to) => {
+    if (from === range.from && to === range.to) folded = true
+  })
+  return folded
+}
+
 /** The sections to fold: every heading of that level not folded already. */
 function headingFolds(state: EditorState, level: number): FoldRange[] {
-  const folded = foldedRanges(state)
   const ranges: FoldRange[] = []
   for (const heading of documentHeadings(state)) {
     if (heading.level !== level) continue
     const line = state.doc.lineAt(heading.from)
     const range = foldable(state, line.from, line.to)
-    if (!range) continue
-    let already = false
-    folded.between(range.from, range.to, (from, to) => {
-      if (from === range.from && to === range.to) already = true
-    })
-    if (!already) ranges.push(range)
+    if (range && !isFolded(state, range)) ranges.push(range)
   }
   return ranges
 }
