@@ -153,6 +153,8 @@ export interface InitialWindowState {
   readonly revealHeading: string | null
   /** The text differs from the file: the page was reloaded with unsaved changes. */
   readonly dirty: boolean
+  /** The app's data folder, which holds settings.json and the environments. */
+  readonly dataFolder: string
 }
 
 /** What "New Component..." asks main to create. */

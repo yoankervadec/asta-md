@@ -768,12 +768,32 @@ it in both.
 ## Settings file
 
 `settings.json` lives in the app data folder (macOS:
-`~/Library/Application Support/asta-md/`). It is created on first launch, accepts
-comments, and changes apply as soon as it is saved. Open it with ⌘, (it opens in Asta
-itself). An invalid value falls back to its default and is reported in the terminal.
+`~/Library/Application Support/Asta/`). It accepts comments, and changes apply as
+soon as it is saved. Open it with ⌘, (it opens in Asta itself). An invalid value
+falls back to its default and is reported in the terminal.
+
+**Every setting is listed in it,** commented out with its default and its description
+above, in sections (`settingsFileText.ts`, built from the schema). Uncommenting a line
+(⌘/) and editing the value changes a setting; a line left commented keeps following
+the default, even when a later version changes it (which a written-out value would
+not). At launch, `addMissingSettings` adds any setting the file does not mention yet
+(set or commented out), after the one before it in the list, and a comma after the
+last value so uncommenting what follows stays valid. A file that sets nothing and
+holds only commented-out settings (the short template of earlier versions) becomes the
+full list. Environment `settings.json` files are not filled: they hold overrides.
+
+**In the editor,** a settings file (the global one or an environment's,
+`isSettingsFilePath`, from the data folder main sends in the initial state) gets
+`settingsAssist`: completion of setting names, with the default value inserted and
+selected (then its values, for an enum or a boolean), and of values after the colon;
+a hover with the description, accepted values and default; and problems underlined
+(syntax errors, unknown settings with a guess, invalid values, a key set twice). The
+logic is in `shared/settings/settingsDocument.ts`, on `jsonc-parser`.
 
 The app writes to it too, one key at a time (`SettingsService.setValue`), keeping the
-rest of the file and its comments; a file with a syntax error is never written.
+rest of the file and its comments; a file with a syntax error is never written. A
+commented-out setting is uncommented in place, and going back to the default
+comments it out again (`writeSetting`), so it keeps its place and description.
 Font size commands do this when only one document window is open. With several, they
 set a per-window value instead (`WindowEnvironment.setWindowOverride`), the layer on
 top of global and environment settings. It lasts until the window closes, or until

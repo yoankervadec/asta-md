@@ -470,9 +470,18 @@ a default (`title: ''`). A component with no children is written self-closing
 
 ## 7. Settings
 
-**Cmd+,** opens `settings.json` in Asta. It accepts comments, and changes apply as
-soon as you save. A wrong value falls back to its default. Here is a fuller example
-to copy from:
+**Cmd+,** opens `settings.json` in Asta. Every setting is listed there with what it
+does and its default, commented out: to change one, put the cursor on its line, press
+**Cmd+/** to uncomment it, and edit the value. Changes apply as soon as you save.
+
+- Start typing a name between the braces (`"edi`) for a list of settings; picking
+  one adds it with its default value selected. After the colon, **Ctrl+Space** lists
+  the values it accepts.
+- Hover a setting's name to read what it does.
+- A mistake (an unknown name, a value out of range, a missing comma) is underlined;
+  hover it for the reason. A wrong value falls back to its default.
+
+Here is an example of a file with a few settings changed:
 
 ```json
 {

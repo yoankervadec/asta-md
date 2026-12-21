@@ -27,7 +27,7 @@ export function parseSettingsText(text: string): ParsedSettingsText {
   return { raw, problems }
 }
 
-/** Problems go to the terminal for now. Later they can be shown in the window. */
+/** Problems go to the terminal; the editor underlines them in the file (settingsDocument). */
 export function reportSettingsProblems(source: string, problems: readonly SettingsProblem[]): void {
   for (const p of problems) {
     console.warn(`[settings] ${source}: ${p.key ? `"${p.key}": ` : ''}${p.message}`)

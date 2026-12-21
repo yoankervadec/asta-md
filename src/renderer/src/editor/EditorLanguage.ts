@@ -12,6 +12,17 @@ import { frontMatterSyntax } from './frontMatter'
 
 export interface EditorLanguageState {
   readonly id: LanguageId
+  /** One of the user's settings files (settings.json): JSON with completion and checks. */
+  readonly settingsFile: boolean
+}
+
+export interface LanguageExtensions {
+  /** For Markdown documents only (component completion and checks). */
+  readonly markdown: Extension
+  /** For settings files only (completion, hovers and checks of settings). */
+  readonly settings: Extension
+  /** Whether a path is one of the user's settings files. */
+  readonly isSettingsFile: (filePath: string | null) => boolean
 }
 
 /**
@@ -27,15 +38,14 @@ export class EditorLanguage extends Store<EditorLanguageState> {
   private readonly compartment = new Compartment()
   private editor: EditorController | undefined
 
-  /**
-   * @param markdownOnly extensions for Markdown documents only (component
-   *   completion and checks).
-   */
   constructor(
     filePath: string | null,
-    private readonly markdownOnly: Extension
+    private readonly extensions: LanguageExtensions
   ) {
-    super({ id: languageForPath(filePath) })
+    super({
+      id: languageForPath(filePath),
+      settingsFile: extensions.isSettingsFile(filePath)
+    })
   }
 
   get id(): LanguageId {
@@ -58,8 +68,9 @@ export class EditorLanguage extends Store<EditorLanguageState> {
   /** The document now has this path (saved under another name, or replaced). */
   setPath(filePath: string | null): void {
     const id = languageForPath(filePath)
-    if (id === this.current.id) return
-    this.update({ id })
+    const settingsFile = this.extensions.isSettingsFile(filePath)
+    if (id === this.current.id && settingsFile === this.current.settingsFile) return
+    this.update({ id, settingsFile })
     this.refresh()
   }
 
@@ -68,7 +79,10 @@ export class EditorLanguage extends Store<EditorLanguageState> {
    * the language it was created with: apply this document's language.
    */
   reset(filePath: string | null): void {
-    this.update({ id: languageForPath(filePath) })
+    this.update({
+      id: languageForPath(filePath),
+      settingsFile: this.extensions.isSettingsFile(filePath)
+    })
     this.refresh()
   }
 
@@ -90,12 +104,16 @@ export class EditorLanguage extends Store<EditorLanguageState> {
             codeLanguages: languages,
             extensions: frontMatterSyntax
           }),
-          this.markdownOnly,
+          this.extensions.markdown,
           // Native spelling (macOS system checker; Windows spellchecker elsewhere).
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'off' })
         ]
       case 'json':
-        return [JSON_WITH_COMMENTS, NO_SPELLING]
+        return [
+          JSON_WITH_COMMENTS,
+          NO_SPELLING,
+          this.current.settingsFile ? this.extensions.settings : []
+        ]
       case 'css':
         return [css(), NO_SPELLING]
     }

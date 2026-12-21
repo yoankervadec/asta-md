@@ -235,7 +235,8 @@ export class DocumentWindow implements AppWindow {
       environment: this.environment.info,
       components: this.environment.components,
       revealHeading: this.pendingHeading ?? null,
-      dirty: this.dirty
+      dirty: this.dirty,
+      dataFolder: app.getPath('userData')
     }
     this.pendingHeading = undefined
     this.pageReady = true

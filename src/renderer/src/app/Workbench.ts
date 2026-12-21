@@ -3,6 +3,7 @@ import type { DocumentContent, InitialWindowState } from '@shared/ipc/contract'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { OperatingSystem } from '@shared/keybindings/KeySequence'
+import { isSettingsFilePath } from '@shared/settings/settingsDocument'
 import { RichCopy } from '../clipboard/RichCopy'
 import { CommandBar } from '../commandBar/CommandBar'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
@@ -30,6 +31,7 @@ import { LinkAssist } from '../editor/LinkAssist'
 import { LinkFollower } from '../editor/LinkFollower'
 import { SectionTrail } from '../editor/SectionTrail'
 import { foldFrontMatter } from '../editor/frontMatter'
+import { settingsAssist } from '../editor/settingsAssist'
 import { autoSurround } from '../editor/surround'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
@@ -119,14 +121,19 @@ export class Workbench {
     this.linkAssist = new LinkAssist(bridge)
     this.richCopy = new RichCopy(bridge, this.settings, this.components)
     // Components, surrounding, link suggestions, images and rich text: Markdown only.
-    this.language = new EditorLanguage(initial.document.filePath, [
-      this.componentAssist.extension(),
-      autoCloseComponentTags(() => this.settings.current['editor.autoClosingTags']),
-      autoSurround(() => this.settings.current['editor.autoSurround'] !== 'never'),
-      this.linkAssist.extension(),
-      this.images.extension(),
-      this.richCopy.extension()
-    ])
+    // Completion, hovers and checks of settings: the user's settings.json files only.
+    this.language = new EditorLanguage(initial.document.filePath, {
+      markdown: [
+        this.componentAssist.extension(),
+        autoCloseComponentTags(() => this.settings.current['editor.autoClosingTags']),
+        autoSurround(() => this.settings.current['editor.autoSurround'] !== 'never'),
+        this.linkAssist.extension(),
+        this.images.extension(),
+        this.richCopy.extension()
+      ],
+      settings: settingsAssist(),
+      isSettingsFile: (filePath) => isSettingsFilePath(filePath, initial.dataFolder)
+    })
     this.editor = new EditorController(initial.document.content, [
       ...baseExtensions(),
       this.language.extension(),

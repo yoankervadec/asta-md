@@ -109,7 +109,7 @@ export const editorTheme = EditorView.theme({
     right: 'calc(var(--editor-padding) - 8px)'
   },
 
-  // Tooltips: completion (component names and parameters) and diagnostics on hover.
+  // Tooltips: completion (components, settings), diagnostics and hovers.
   '.cm-tooltip': {
     fontFamily: 'var(--ui-font)',
     fontSize: '12px',
@@ -149,6 +149,10 @@ export const editorTheme = EditorView.theme({
   '.cm-component-hover__detail': { color: 'var(--muted)', fontWeight: 'normal' },
   '.cm-component-hover__text': { marginTop: '4px' },
   '.cm-component-hover__params': { margin: '4px 0 0', paddingLeft: '16px' },
+  '.cm-setting-hover': { padding: '6px 10px', maxWidth: '400px' },
+  '.cm-setting-hover__title': { fontWeight: '600', fontFamily: 'var(--editor-font-family)' },
+  '.cm-setting-hover__text': { marginTop: '4px' },
+  '.cm-setting-hover__detail': { marginTop: '4px', color: 'var(--muted)' },
 
   '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
   '.cm-searchMatch-selected': { backgroundColor: 'var(--match-selected)' },

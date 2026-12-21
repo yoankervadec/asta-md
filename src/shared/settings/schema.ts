@@ -8,8 +8,9 @@ import { FONT_SIZE } from './fontSize'
  * Flat keys keep merging trivial: global settings, then an environment's, then a
  * document's, each simply overriding keys of the previous layer.
  *
- * Adding a setting = adding one line here. The descriptions are meant to feed a
- * settings UI and settings.json autocompletion later.
+ * Adding a setting = adding one line here. Its description and default are what
+ * settings.json shows: listed there (commented out), in completion and on hover
+ * (settingInfo.ts). The first part of the key is its section in the file.
  */
 export const settingsSchema = z.object({
   'window.opacity': z
