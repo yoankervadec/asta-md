@@ -1,4 +1,4 @@
-import type { CommandDescriptor, CommandId } from '@shared/commands/commands'
+import { commandTitle, type CommandDescriptor, type CommandId } from '@shared/commands/commands'
 import type { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import { fuzzyMatch } from '../commandBar/fuzzyMatch'
 
@@ -47,7 +47,7 @@ export class ShortcutCatalog {
         {
           id,
           category: command.category,
-          title: command.title,
+          title: commandTitle(command, keybindings.os),
           keys: unique(sequences.map((s) => s.toLabel(keybindings.os))),
           keyText: sequences.map((s) => s.toString()).join('\n')
         }

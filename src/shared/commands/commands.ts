@@ -1,3 +1,5 @@
+import type { OperatingSystem } from '../keybindings/KeySequence'
+
 /**
  * The catalog of every command the app knows about.
  *
@@ -18,6 +20,8 @@ export interface CommandDescriptor {
   readonly category: string
   /** False for commands that only make sense from a key (Tab in a table...). */
   readonly palette?: false
+  /** The title on an OS that names the thing differently ("Reveal in Finder"). */
+  readonly titles?: Partial<Record<OperatingSystem, string>>
 }
 
 function defineCommands<const T extends Record<string, CommandDescriptor>>(commands: T): T {
@@ -41,6 +45,12 @@ export const Commands = defineCommands({
   saveAs: { id: 'workbench.action.files.saveAs', title: 'Save As...', category: 'File' },
   exportHtml: { id: 'asta.file.exportHtml', title: 'Export as HTML...', category: 'File' },
   exportPdf: { id: 'asta.file.exportPdf', title: 'Export as PDF...', category: 'File' },
+  revealFileInOS: {
+    id: 'revealFileInOS',
+    title: 'Open Containing Folder',
+    titles: { mac: 'Reveal in Finder', windows: 'Reveal in File Explorer' },
+    category: 'File'
+  },
   closeWindow: { id: 'workbench.action.closeWindow', title: 'Close Window', category: 'File' },
 
   // Edit
@@ -360,6 +370,11 @@ const byId = new Map<string, CommandDescriptor>(ALL_COMMANDS.map((c) => [c.id, c
 export function describeCommand(id: CommandId): CommandDescriptor {
   // Every CommandId comes from the catalog above, so the lookup cannot miss.
   return byId.get(id) as CommandDescriptor
+}
+
+/** The command's title as `os` words it. */
+export function commandTitle(command: CommandDescriptor, os: OperatingSystem): string {
+  return command.titles?.[os] ?? command.title
 }
 
 export function isCommandId(value: unknown): value is CommandId {

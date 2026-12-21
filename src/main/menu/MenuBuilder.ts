@@ -1,5 +1,5 @@
 import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
-import { Commands, type CommandKey } from '@shared/commands/commands'
+import { Commands, commandTitle, type CommandKey } from '@shared/commands/commands'
 import type { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { CommandService } from '../commands/CommandService'
 import type { WindowManager } from '../windows/WindowManager'
@@ -36,11 +36,11 @@ export abstract class MenuBuilder {
     key: CommandKey,
     overrides: Partial<MenuItemConstructorOptions> = {}
   ): MenuItemConstructorOptions {
-    const { id, title } = Commands[key]
+    const { id } = Commands[key]
     const { windows, commands, keybindings } = this.deps
     return {
       id,
-      label: title,
+      label: commandTitle(Commands[key], keybindings.os),
       accelerator: keybindings.primaryFor(id)?.toAccelerator(keybindings.os),
       click: (_item, focusedWindow) => {
         const target =
@@ -63,6 +63,8 @@ export abstract class MenuBuilder {
       this.separator,
       this.command('exportHtml'),
       this.command('exportPdf'),
+      this.separator,
+      this.command('revealFileInOS'),
       this.separator,
       this.command('closeWindow')
     ]

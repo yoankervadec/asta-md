@@ -1,4 +1,4 @@
-import { ALL_COMMANDS, type CommandId } from '@shared/commands/commands'
+import { ALL_COMMANDS, commandTitle, type CommandId } from '@shared/commands/commands'
 import type { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { CommandRegistry } from '../commands/CommandRegistry'
 import type { CommandBarItem, CommandBarSource } from './CommandBarSource'
@@ -29,7 +29,7 @@ export class CommandSource implements CommandBarSource {
   ) {
     this.entries = ALL_COMMANDS.filter((c) => c.palette !== false).map((c) => ({
       id: c.id as CommandId,
-      label: `${c.category}: ${c.title}`,
+      label: `${c.category}: ${commandTitle(c, keybindings.os)}`,
       prefixLength: c.category.length + 2,
       keybinding: keybindings.primaryFor(c.id as CommandId)?.toLabel(keybindings.os)
     }))
