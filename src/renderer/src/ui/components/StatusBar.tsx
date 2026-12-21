@@ -11,26 +11,20 @@ function environmentTooltip({ name, source, exists }: EnvironmentInfo): string {
   return `Environment "${name}", ${from}. Click to change.`
 }
 
-/** "notes" for "/Users/me/notes/today.md". */
-function folderName(filePath: string): string {
-  const parts = filePath.split(/[\\/]/)
-  return parts.at(-2) ?? ''
-}
-
 function plural(count: number, word: string): string {
   return `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`
 }
 
 /**
- * The thin bar at the bottom of the window. Left: the command bar (or the button
- * that opens it), where the document lives, the pinned state, and the section
- * the cursor is in (a click opens Go to Heading). Right: cursor
- * position, selection and word count.
+ * The thin bar at the bottom of the window. In the left margin, the chevron that
+ * opens the command bar. Then, in line with the text: the command bar while open,
+ * or the pinned state and the section the cursor is in (a click opens Go to
+ * Heading). In the middle, the document's environment. Right: cursor position,
+ * selection and word count.
  */
 export function StatusBar(): React.JSX.Element {
   const workbench = useWorkbench()
   const { open } = useStore(workbench.commandBar)
-  const { filePath } = useStore(workbench.document)
   const { alwaysOnTop } = useStore(workbench.window)
   const environment = useStore(workbench.environment)
   const status = useStore(workbench.editorStatus)
@@ -40,7 +34,7 @@ export function StatusBar(): React.JSX.Element {
     ?.toLabel(workbench.os)
 
   return (
-    <footer className="status-bar">
+    <footer className="status-bar" data-command-bar={open}>
       <div className="status-bar__start">
         {open ? (
           <CommandBarView />
@@ -54,7 +48,8 @@ export function StatusBar(): React.JSX.Element {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => workbench.commandBar.showCommands()}
             >
-              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              {/* Cropped to the stroke: no blank space before it in the corner. */}
+              <svg viewBox="4 0 6 16" width="4.5" height="12" aria-hidden="true">
                 <path
                   d="M5 4l4 4-4 4"
                   fill="none"
@@ -65,21 +60,6 @@ export function StatusBar(): React.JSX.Element {
                 />
               </svg>
             </button>
-            {environment.name && (
-              <button
-                type="button"
-                className="status-bar__item status-bar__button status-bar__environment"
-                data-missing={!environment.exists}
-                title={environmentTooltip(environment)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => void workbench.commands.execute(Commands.changeEnvironment.id)}
-              >
-                {environment.name}
-              </button>
-            )}
-            <span className="status-bar__item" title={filePath ?? undefined}>
-              {filePath ? folderName(filePath) : 'Not saved'}
-            </span>
             {alwaysOnTop && <span className="status-bar__item status-bar__accent">Pinned</span>}
             {trail.length > 0 && (
               <button
@@ -96,6 +76,22 @@ export function StatusBar(): React.JSX.Element {
           </>
         )}
       </div>
+
+      {/* The environment, centred in the window, as the title is above. */}
+      {!open && environment.name && (
+        <div className="status-bar__center">
+          <button
+            type="button"
+            className="status-bar__item status-bar__button status-bar__environment"
+            data-missing={!environment.exists}
+            title={environmentTooltip(environment)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void workbench.commands.execute(Commands.changeEnvironment.id)}
+          >
+            {environment.name}
+          </button>
+        </div>
+      )}
 
       <div className="status-bar__end">
         {status.cursors > 1 && (

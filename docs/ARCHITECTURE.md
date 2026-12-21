@@ -759,6 +759,15 @@ in the preview; an export has no frame). With the status bar hidden, the strip c
 under the card (`data-status-bar` on `.workbench`). The bars no longer draw an edge
 of their own when text scrolls under them: the card's border is the edge.
 
+The status bar lines up with the text column (`--text-inset`: frame strip, card
+border, the centring margin of `editor.maxWidth`, then `editor.padding`, as
+`theme.ts` lays the text out), and so do the command bar's input and its list's
+labels. The command bar's chevron sits in the left margin (`--chevron-left`), at
+the same place open or closed. Its clickable items have no box, only a darker
+colour on hover. The document's environment is centred in the bar, as the title is
+above it (three grid columns, the sides equal). The status bar no longer names the
+document's folder: the title bar's tooltip has the path.
+
 **Accent colour.** `workbench.accentColor` (blue, purple, pink, red, orange, yellow,
 green, graphite: macOS's accents, light and dark) sets `data-accent` on the root
 (AppearanceController; the preview gets it from main, `preview:accent`, and an export

@@ -100,7 +100,7 @@ function CommandBarSession({ session }: { readonly session: number }): React.JSX
         ))}
       </ul>
       <span className="command-bar__prompt" aria-hidden="true">
-        <svg viewBox="0 0 16 16" width="12" height="12">
+        <svg viewBox="4 0 6 16" width="4.5" height="12">
           <path
             d="M5 4l4 4-4 4"
             fill="none"

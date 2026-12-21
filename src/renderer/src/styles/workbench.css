@@ -335,16 +335,32 @@
 
   /* ------------------------------------------------------------- Status bar */
 
+  /* Three columns, the sides as wide as each other, so the middle is centred. */
   .status-bar {
     flex: none;
     position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: calc(12px * var(--ui-scale));
     height: var(--status-bar-height);
-    /* Clear of the window's rounded corners. */
-    padding: 0 calc(12px * var(--ui-scale));
+    /*
+     * The command bar's chevron sits in the left margin, the rest in line with
+     * the text above: the frame strip, the page's border, the margin that centres
+     * the column (editor.maxWidth; none without one) and editor.padding (theme.ts
+     * lays the text out the same way). At least clear of the chevron when the
+     * padding is small.
+     */
+    --chevron-left: calc(var(--frame-inset) + 14px * var(--ui-scale));
+    --text-inset: max(
+      calc(var(--chevron-left) + 13px * var(--ui-scale)),
+      calc(
+        var(--frame-inset) + 1px +
+          max(0px, (100vw - 2 * var(--frame-inset) - 2px - var(--editor-max-width)) / 2) +
+          var(--editor-padding)
+      )
+    );
+    padding: 0 var(--text-inset);
     background: var(--chrome);
     transition: opacity 160ms ease;
     user-select: none;
@@ -362,14 +378,31 @@
   }
 
   .status-bar__start {
-    flex: 1;
+    grid-column: 1;
+  }
+
+  /* While the command bar is open, it takes the middle too. */
+  .status-bar[data-command-bar='true'] .status-bar__start {
+    grid-column: 1 / 3;
+  }
+
+  .status-bar__center {
+    grid-column: 2;
+    display: flex;
+    min-width: 0;
   }
 
   .status-bar__end {
-    flex: none;
+    grid-column: 3;
+    justify-content: flex-end;
   }
 
+  /*
+   * One line height for every item, buttons or not: with the font's own (a
+   * fractional height), plain text was centred on a half pixel and sat lower.
+   */
   .status-bar__item {
+    line-height: calc(18px * var(--ui-scale));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -379,18 +412,20 @@
     color: var(--accent);
   }
 
+  /*
+   * Clickable items (the chevron, the environment, the heading trail) look like
+   * the text beside them: no box, only a darker colour on hover. Their padding,
+   * taken back by negative margins, makes them easier to hit.
+   */
   .status-bar__button {
     display: grid;
     place-items: center;
     height: calc(18px * var(--ui-scale));
     padding: 0 calc(4px * var(--ui-scale));
     border: 0;
-    border-radius: calc(4px * var(--ui-scale));
     background: transparent;
     color: var(--muted);
-    transition:
-      background-color 120ms ease,
-      color 120ms ease;
+    transition: color 120ms ease;
   }
 
   .status-bar__button svg,
@@ -400,14 +435,27 @@
   }
 
   .status-bar__button:hover {
-    background: var(--hover);
     color: var(--foreground);
   }
 
+  /* The chevron's drawing is cropped to its stroke (StatusBar, CommandBarView). */
+  /* In the margin, open or closed; a wider target than the drawing, centred on it. */
+  .status-bar__command,
+  .command-bar__prompt {
+    position: absolute;
+    top: 50%;
+    left: var(--chevron-left);
+    translate: 0 -50%;
+  }
+
   .status-bar__command {
-    width: calc(20px * var(--ui-scale));
-    margin-right: calc(-6px * var(--ui-scale));
-    padding: 0;
+    padding: 0 calc(6px * var(--ui-scale));
+    margin-left: calc(-6px * var(--ui-scale));
+  }
+
+  .status-bar__command svg,
+  .command-bar__prompt svg {
+    width: calc(4.5px * var(--ui-scale));
   }
 
   /* The environment's name: the one coloured word in the bar. */
@@ -441,13 +489,13 @@
 
   /* ------------------------------------------------------------ Command bar */
 
+  /* Its chevron where the closed bar's is (above), the input in line with the text. */
   .command-bar {
     display: flex;
     align-items: center;
-    gap: calc(4px * var(--ui-scale));
+    gap: calc(8px * var(--ui-scale));
     width: min(440px * var(--ui-scale), 100%);
     height: 100%;
-    padding-left: calc(4px * var(--ui-scale));
   }
 
   .command-bar__prompt {
@@ -476,10 +524,12 @@
   /* Results open upward from the bottom-left corner. */
   .command-bar__list {
     position: absolute;
-    left: calc(6px * var(--ui-scale));
+    /* Its labels in line with the text above (list padding, border, row padding). */
+    --list-left: max(calc(6px * var(--ui-scale)), calc(var(--text-inset) - 13px * var(--ui-scale)));
+    left: var(--list-left);
     bottom: calc(100% + 6px * var(--ui-scale));
     z-index: 10;
-    width: min(440px * var(--ui-scale), calc(100vw - 12px * var(--ui-scale)));
+    width: min(440px * var(--ui-scale), calc(100vw - var(--list-left) - 6px * var(--ui-scale)));
     max-height: min(
       296px * var(--ui-scale),
       calc(100vh - var(--title-bar-height) - var(--status-bar-height) - 24px * var(--ui-scale))
