@@ -29,8 +29,12 @@ mac:
   artifactName: asta-${version}-mac.${ext}
   category: public.app-category.productivity
   # One download for Apple silicon and Intel Macs.
+  # The zip is what Check for Updates downloads: macOS installs updates from a zip,
+  # not a dmg.
   target:
     - target: dmg
+      arch: universal
+    - target: zip
       arch: universal
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
@@ -46,6 +50,13 @@ mac:
   notarize: true
 dmg:
   artifactName: asta-${version}-mac.${ext}
+# Check for Updates reads the latest release of this repository (see
+# src/main/update/AppUpdater.ts). A release made by `npm run release:mac` starts as
+# a draft: apps see it only once it is published on GitHub.
+publish:
+  provider: github
+  owner: yoankervadec
+  repo: asta-md
 npmRebuild: false
 # Electron's fuses, flipped in the binary before signing. The signed app cannot be
 # run as Node (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect) with its permissions,

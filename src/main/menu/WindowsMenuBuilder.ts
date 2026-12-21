@@ -23,7 +23,12 @@ export class WindowsMenuBuilder extends MenuBuilder {
       { label: 'Window', submenu: [this.moveAndResizeMenu()] },
       {
         label: 'Help',
-        submenu: [this.command('showWelcome'), this.command('showKeyboardShortcuts')]
+        submenu: [
+          this.command('showWelcome'),
+          this.command('showKeyboardShortcuts'),
+          this.separator,
+          this.command('checkForUpdates')
+        ]
       }
     ]
   }

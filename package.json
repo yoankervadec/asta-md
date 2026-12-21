@@ -23,10 +23,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dist:mac": "sh scripts/build-mac.sh",
+    "release:mac": "sh scripts/build-mac.sh release",
     "icons": "electron scripts/make-icons.cjs"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
+    "electron-updater": "^6.8.11",
     "jsonc-parser": "^3.3.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"

@@ -282,6 +282,11 @@ export const Commands = defineCommands({
     title: 'Welcome',
     category: 'Help'
   },
+  checkForUpdates: {
+    id: 'update.checkForUpdate',
+    title: 'Check for Updates...',
+    category: 'Help'
+  },
   showKeyboardShortcuts: {
     id: 'workbench.action.keybindingsReference',
     title: 'Keyboard Shortcuts',

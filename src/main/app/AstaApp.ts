@@ -34,6 +34,7 @@ import { AppStateStore } from '../state/AppStateStore'
 import { describeRecentFile, RecentFiles } from '../state/RecentFiles'
 import { UserStyleService } from '../styles/UserStyleService'
 import type { DocumentWindow } from '../windows/DocumentWindow'
+import { AppUpdater } from '../update/AppUpdater'
 import { blockDeveloperKeys } from '../windows/blockDeveloperKeys'
 import { WindowArranger } from '../windows/WindowArranger'
 import { WindowManager } from '../windows/WindowManager'
@@ -175,7 +176,8 @@ export class AstaApp {
       new ComponentCommands(this.components),
       new HelpCommands(
         this.windows,
-        new WelcomeTour(join(userData, 'welcome'), welcomeDocument, [appIcon])
+        new WelcomeTour(join(userData, 'welcome'), welcomeDocument, [appIcon]),
+        new AppUpdater()
       )
     ])
     this.installMenu()

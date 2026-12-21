@@ -48,6 +48,7 @@ export class MacMenuBuilder extends MenuBuilder {
       label: app.name,
       submenu: [
         { role: 'about' },
+        this.command('checkForUpdates'),
         this.separator,
         this.command('openSettingsJson'),
         this.command('openEditorStylesheet'),
