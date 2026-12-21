@@ -430,10 +430,23 @@ objects, in the initial state and with `components:changed`. The renderer's
   parameters not yet given are offered.
 - **Diagnostics.** Unknown components, missing or unknown parameters, and unclosed
   tags are underlined, with the message on hover. They are checked again when a
-  component file changes. An unknown name is only a warning, and a malformed tag is
+  component file changes: the store dispatches a `componentsChanged` effect, which
+  the linter's `needsRefresh` turns into a new check (`forceLinting` alone only
+  hurries a check an edit already scheduled). An unknown name is only a warning, and a malformed tag is
   reported only for a known component, because `List<String>` in prose is not a
   mistake. For the same reason, the expander shows an unknown tag as it was typed.
-- **"Go to Component..."** opens the file of the component under the cursor, or of
+- **Closing tags.** Typing `>` at the end of a component's opening tag adds
+  `</Name>` after the cursor (`closingTags.ts`, an input handler;
+  `openingTagBefore` decides). Not after `/`, for HTML, in code, with several
+  cursors, or when the closing tag already follows. `editor.autoClosingTags`.
+- **Quick fix.** An unknown component's warning offers "Create <Name>" (a
+  diagnostic action: a button in its hover, and in "Quick Fix..." (Cmd+.,
+  `editor.action.quickFix`), which lists the fixes at the cursor, `quickFix.ts`).
+  It runs New Component with that name, asking only where and in which language.
+- **Hover.** Over a known component's name, its description, language and
+  parameters; over an attribute, that parameter (`hoverAt`). Built as text nodes:
+  descriptions are the user's.
+- **"Go to Component..."** (F12, VS Code's Go to Definition) opens the file of the component under the cursor, or of
   one picked from a list. Main opens it (`components:open`), the environment's
   first. **"Show Components Folder"** reveals the global folder.
 - **"New Component..."** asks for a name (typing `header` offers `Header`; picking an

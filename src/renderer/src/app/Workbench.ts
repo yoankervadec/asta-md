@@ -7,6 +7,7 @@ import { RichCopy } from '../clipboard/RichCopy'
 import { CommandBar } from '../commandBar/CommandBar'
 import { CommandRegistry, type CommandContribution } from '../commands/CommandRegistry'
 import { ComponentCommands } from '../commands/ComponentCommands'
+import { QuickFixCommands } from '../commands/QuickFixCommands'
 import { DocumentCommands } from '../commands/DocumentCommands'
 import { EditorCommands } from '../commands/EditorCommands'
 import { EnvironmentCommands } from '../commands/EnvironmentCommands'
@@ -18,6 +19,7 @@ import { ComponentStore } from '../components/ComponentStore'
 import { DocumentSession } from '../document/DocumentSession'
 import { baseExtensions } from '../editor/baseExtensions'
 import { ComponentAssist } from '../editor/ComponentAssist'
+import { autoCloseComponentTags } from '../editor/closingTags'
 import { EditorController } from '../editor/EditorController'
 import { EditorLanguage } from '../editor/EditorLanguage'
 import { EditorOptions } from '../editor/EditorOptions'
@@ -118,6 +120,7 @@ export class Workbench {
     // Components, link suggestions, images and rich text are for Markdown documents only.
     this.language = new EditorLanguage(initial.document.filePath, [
       this.componentAssist.extension(),
+      autoCloseComponentTags(() => this.settings.current['editor.autoClosingTags']),
       this.linkAssist.extension(),
       this.images.extension(),
       this.richCopy.extension()
@@ -169,6 +172,7 @@ export class Workbench {
       new EditorCommands(this.editor, this.editorOptions, this.richCopy),
       new FormatCommands(this.formatter, this.language),
       new NavigationCommands(this.editor, this.commandBar, this.links),
+      new QuickFixCommands(this.editor, this.commandBar, this.notice),
       new ViewCommands(
         this.commandBar,
         this.layout,

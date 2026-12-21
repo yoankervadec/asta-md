@@ -1,16 +1,20 @@
 import type { Completion, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
 import { forceLinting, linter, type Diagnostic } from '@codemirror/lint'
-import { EditorSelection, EditorState, type Extension } from '@codemirror/state'
-import type { EditorView } from '@codemirror/view'
+import { EditorSelection, EditorState, StateEffect, type Extension } from '@codemirror/state'
+import { hoverTooltip, type EditorView, type Tooltip } from '@codemirror/view'
 import { ComponentCallParser } from '@shared/components/ComponentCallParser'
 import type { ComponentDefinition, ComponentParam } from '@shared/components/ComponentDefinition'
 import {
   callAt,
   checkDocument,
   completionContextAt,
-  scanDocument
+  hoverAt,
+  scanDocument,
+  type ComponentHover
 } from '@shared/components/ComponentDocument'
+import type { ComponentProblem } from '@shared/components/ComponentProblem'
 import type { ComponentSet } from '@shared/components/ComponentSet'
+import { Emitter } from '@shared/events/Emitter'
 import type { ComponentStore } from '../components/ComponentStore'
 import type { EditorController } from './EditorController'
 import { isVerbatimAt } from './markdownSyntax'
@@ -20,10 +24,19 @@ const LOOK_BEHIND = 2000
 const LINT_DELAY_MS = 500
 
 /**
+ * The document's components changed. The linter checks again only when told to:
+ * `forceLinting` alone runs a check already scheduled by an edit, and none is
+ * once the last one ran.
+ */
+const componentsChanged = StateEffect.define<null>()
+
+/**
  * Components in the editor:
  * - completion of component names after `<`, and of parameters inside a tag;
- * - diagnostics: unknown components (a warning), missing or unknown parameters,
- *   unclosed tags;
+ * - diagnostics: unknown components (a warning, with "Create <Name>" as its
+ *   fix), missing or unknown parameters, unclosed tags;
+ * - a hover over a tag's name or attributes: the component's description and
+ *   parameters;
  * - which component the cursor is on, for "Go to Component".
  * Everything follows the document's ComponentSet, which changes with its
  * environment and whenever a component file is saved.
@@ -31,9 +44,18 @@ const LINT_DELAY_MS = 500
 export class ComponentAssist {
   private readonly parser = new ComponentCallParser()
   private editor: EditorController | undefined
+  private readonly didRequestCreate = new Emitter<string>()
+  /** "Create <Name>" was chosen on an unknown component: the name to create. */
+  readonly onDidRequestCreate = this.didRequestCreate.event
 
   constructor(private readonly store: ComponentStore) {
-    store.subscribe(() => this.editor?.run((view) => (forceLinting(view), true)))
+    store.subscribe(() =>
+      this.editor?.run((view) => {
+        view.dispatch({ effects: componentsChanged.of(null) })
+        forceLinting(view)
+        return true
+      })
+    )
   }
 
   private get components(): ComponentSet {
@@ -44,7 +66,12 @@ export class ComponentAssist {
   extension(): Extension {
     return [
       EditorState.languageData.of(() => [{ autocomplete: this.complete }]),
-      linter((view) => this.diagnostics(view), { delay: LINT_DELAY_MS })
+      linter((view) => this.diagnostics(view), {
+        delay: LINT_DELAY_MS,
+        needsRefresh: (update) =>
+          update.transactions.some((tr) => tr.effects.some((e) => e.is(componentsChanged)))
+      }),
+      hoverTooltip((view, pos) => this.hover(view, pos))
     ]
   }
 
@@ -66,8 +93,23 @@ export class ComponentAssist {
       to: p.to,
       severity: p.severity,
       message: p.message,
-      source: 'components'
+      source: 'components',
+      actions: this.fixes(p)
     }))
+  }
+
+  private fixes(problem: ComponentProblem): Diagnostic['actions'] {
+    const name = problem.component
+    if (problem.code !== 'unknownComponent' || !name) return undefined
+    return [{ name: `Create <${name}>`, apply: () => this.didRequestCreate.fire(name) }]
+  }
+
+  private hover(view: EditorView, pos: number): Tooltip | null {
+    if (this.components.all().length === 0) return null
+    const { calls } = scanDocument(view.state.doc.toString(), this.parser)
+    const found = hoverAt(calls, this.components, pos)
+    if (!found) return null
+    return { pos: found.from, end: found.to, above: true, create: () => ({ dom: hoverDom(found) }) }
   }
 
   private readonly complete: CompletionSource = (context) => {
@@ -161,4 +203,47 @@ function describe(definition: ComponentDefinition): string {
     lines.push(`${param.name}${note}${param.description ? `: ${param.description}` : ''}`)
   }
   return lines.join('\n')
+}
+
+/** The hover's content, built as text: descriptions come from the user's files. */
+function hoverDom({ definition, param }: ComponentHover): HTMLElement {
+  const root = element('div', 'cm-component-hover')
+  const title = root.appendChild(element('div', 'cm-component-hover__title'))
+  title.appendChild(element('code', '', param ? param.name : `<${definition.name}>`))
+  const kind = param
+    ? `of <${definition.name}>${paramNote(param)}`
+    : definition.language === 'html'
+      ? 'HTML component'
+      : 'Markdown component'
+  title.appendChild(element('span', 'cm-component-hover__detail', ` ${kind}`))
+
+  const description = param ? param.description : definition.description
+  if (description) root.appendChild(element('div', 'cm-component-hover__text', description))
+  if (param) return root
+
+  const params = [...definition.params.values()]
+  if (params.length === 0) {
+    root.appendChild(element('div', 'cm-component-hover__detail', 'No parameters'))
+    return root
+  }
+  const list = root.appendChild(element('ul', 'cm-component-hover__params'))
+  for (const p of params) {
+    const item = list.appendChild(element('li'))
+    item.appendChild(element('code', '', p.name))
+    item.appendChild(element('span', 'cm-component-hover__detail', paramNote(p)))
+    if (p.description) item.appendChild(document.createTextNode(` ${p.description}`))
+  }
+  return root
+}
+
+function paramNote(param: ComponentParam): string {
+  if (param.required) return ' (required)'
+  return param.defaultValue ? ` = "${param.defaultValue}"` : ''
+}
+
+function element(tag: string, className = '', text?: string): HTMLElement {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
 }

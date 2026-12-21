@@ -1,5 +1,6 @@
 import { splitFrontMatter } from '../markdown/frontMatter'
 import type { ComponentAttribute, ComponentCall } from './ComponentCall'
+import type { ComponentDefinition, ComponentParam } from './ComponentDefinition'
 import { ComponentCallParser } from './ComponentCallParser'
 import type { ComponentProblem } from './ComponentProblem'
 import type { ComponentSet } from './ComponentSet'
@@ -63,6 +64,38 @@ export function callAt(
   return found
 }
 
+/** What a hover over a call shows: the component, or one of its parameters. */
+export interface ComponentHover {
+  /** The hovered text: the name in the opening tag, or an attribute. */
+  readonly from: number
+  readonly to: number
+  readonly definition: ComponentDefinition
+  /** Set over an attribute the component defines. */
+  readonly param?: ComponentParam
+}
+
+/**
+ * What is under `position`: the name of a known component's opening tag, or an
+ * attribute of one. Nothing over an unknown component (its diagnostic says why),
+ * over an attribute it does not define, or in children (their own calls answer).
+ */
+export function hoverAt(
+  calls: readonly ComponentCall[],
+  components: ComponentSet,
+  position: number
+): ComponentHover | undefined {
+  const call = callAt(calls, position)
+  const definition = call && components.get(call.name)
+  if (!call || !definition) return undefined
+  if (position >= call.nameFrom && position <= call.nameTo) {
+    return { from: call.nameFrom, to: call.nameTo, definition }
+  }
+  const attribute = call.attributes.find((a) => position >= a.from && position <= a.to)
+  const param = attribute && definition.params.get(attribute.name)
+  if (!attribute || !param) return undefined
+  return { from: attribute.from, to: attribute.to, definition, param }
+}
+
 /** What can be completed at the cursor, from the text before it. */
 export type CompletionContext =
   /** After `<` or `<Na`: a component name, replacing from `from`. */
@@ -107,6 +140,20 @@ export function completionContextAt(before: string, offset: number): CompletionC
     component: groups.component,
     given
   }
+}
+
+/** `<Name` and complete attributes, then maybe whitespace: an opening tag `>` would end. */
+const OPENING_TAG = new RegExp(String.raw`^<([A-Z][A-Za-z0-9_]*)(?:${ATTRIBUTE})*\s*$`)
+
+/**
+ * The component whose opening tag `>` would close, typed right after `before`
+ * (the text before the cursor): `<Callout title="x"` gives "Callout". Nothing
+ * after `/` (a self-closing tag), for HTML (lower case) or outside a tag.
+ */
+export function openingTagBefore(before: string): string | undefined {
+  const start = before.lastIndexOf('<')
+  if (start < 0 || before.length - start > MAX_TAG_LENGTH || before.endsWith('/')) return undefined
+  return OPENING_TAG.exec(before.slice(start))?.[1]
 }
 
 function shiftCall(call: ComponentCall, offset: number): ComponentCall {

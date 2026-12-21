@@ -349,7 +349,10 @@ the language: `Callout.html` or `Signature.md`.
 
 ### Create your first component
 
-1. Command bar: **New Component...**, type `Callout`, choose **HTML**.
+1. Command bar: **New Component...**, type `Callout`, choose **HTML**. Or put the
+   cursor on one of the `<Callout` tags further down, which the editor underlines
+   as unknown, and press **Cmd+.** (Quick Fix): `Create <Callout>` asks the same
+   questions and keeps the name.
 2. Asta writes the file with a guide in its comments and opens it. Replace its
    content with this, then save:
 
@@ -392,8 +395,9 @@ How it reads:
   page once however many times the component is used, so prefix the classes with the
   component's name.
 
-Once saved, these render as three coloured boxes in the preview (before that, they
-show as plain text, and the editor underlines them as unknown):
+Once saved, these render as three coloured boxes in the preview, and the underlines
+go away (before that, they show as plain text, and the editor underlines them as
+unknown):
 
 <Callout title="A note">
 Notes take the default type. The text inside can use **Markdown**, and even `code`.
@@ -436,9 +440,25 @@ And this one overrides the default:
 
 <Signature by="Ada Lovelace" />
 
+### Closing tags write themselves
+
+Type `<Callout title="Hi"` then `>`: Asta adds `</Callout>` after the cursor, so
+you can type the children straight away. Type `/>` instead for a component without
+children. Turn it off with `"editor.autoClosingTags": false`.
+
+### Parameters are optional
+
+A component with no parameters, or only parameters with defaults, needs no
+attributes: `<Signature />` or `<Signature/>` is enough, as above. `<Callout />`
+would be underlined, because its `title` is required. To make it optional, give it
+a default (`title: ''`). A component with no children is written self-closing
+(`<Name />`); with children, it gets a closing tag (`<Name>...</Name>`).
+
 ### Finding your components
 
-- **Go to Component...** with the cursor on `<Callout` opens its file.
+- **Hover** a component's name to read its description and parameters, as written
+  in its front matter; hover an attribute for that parameter alone.
+- **F12** (or **Go to Component...**) with the cursor on `<Callout` opens its file.
 - Edit a component and save: every open document using it updates at once.
 - A component inside a code block is just text, as in the examples above.
 
@@ -459,6 +479,7 @@ to copy from:
   "editor.wordWrap": "on",
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
+  "editor.autoClosingTags": true, // </Callout> when you type <Callout>
   "editor.cursorBlinking": "solid",
   "editor.renderLineHighlight": "none",
   "editor.formatOnSave": true,

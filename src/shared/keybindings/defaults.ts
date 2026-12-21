@@ -45,6 +45,8 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   { key: 'f3', mac: 'cmd+g', command: Commands.findNext.id },
   { key: 'shift+f3', mac: 'cmd+shift+g', command: Commands.findPrevious.id },
 
+  { key: 'ctrl+.', mac: 'cmd+.', command: Commands.quickFix.id },
+
   // Lines
   { key: 'ctrl+shift+k', mac: 'cmd+shift+k', command: Commands.deleteLines.id },
   { key: 'alt+up', command: Commands.moveLinesUp.id },
@@ -100,6 +102,8 @@ export const DEFAULT_KEYBINDINGS: readonly KeybindingRule[] = [
   // View
   { key: 'ctrl+shift+p', mac: 'cmd+shift+p', command: Commands.showCommands.id },
   { key: 'ctrl+shift+o', mac: 'cmd+shift+o', command: Commands.goToHeading.id },
+  // VS Code's Go to Definition: what a tag's name stands for is its component's file.
+  { key: 'f12', command: Commands.goToComponent.id, when: MARKDOWN },
   { key: 'f1', command: Commands.showCommands.id },
   { key: 'ctrl+k ctrl+r', mac: 'cmd+k cmd+r', command: Commands.showKeyboardShortcuts.id },
   { key: 'alt+z', command: Commands.toggleWordWrap.id },

@@ -50,7 +50,8 @@ export class ComponentSet {
           severity: 'warning',
           from: call.nameFrom,
           to: call.nameTo,
-          component: call.name
+          component: call.name,
+          code: 'unknownComponent'
         }
       ]
     }

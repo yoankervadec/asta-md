@@ -18,7 +18,8 @@ type NameChoice = { readonly kind: 'open' | 'create'; readonly name: string }
  *   of one picked from the components this document can use.
  * - "New Component...": asks for a name, where (global or the document's
  *   environment) and a language, then main creates the file from a template and
- *   opens it. Picking an existing name opens that component instead.
+ *   opens it. Picking an existing name opens that component instead. The
+ *   "Create <Name>" fix of an unknown component starts here too, with its name.
  */
 export class ComponentCommands implements CommandContribution {
   constructor(
@@ -32,6 +33,7 @@ export class ComponentCommands implements CommandContribution {
   register(commands: CommandRegistry): void {
     commands.register(Commands.goToComponent.id, () => this.goTo())
     commands.register(Commands.newComponent.id, () => this.create())
+    this.assist.onDidRequestCreate((name) => void this.createNamed(name))
   }
 
   private async goTo(): Promise<void> {
@@ -43,12 +45,17 @@ export class ComponentCommands implements CommandContribution {
     const choice = await this.pickName()
     if (!choice) return
     if (choice.kind === 'open') return this.open(choice.name)
+    await this.createNamed(choice.name)
+  }
 
+  /** Asks where and in which language, then creates `name` and opens it. */
+  private async createNamed(name: string): Promise<void> {
+    if (this.store.current.components.get(name)) return this.open(name)
     const scope = await this.pickScope()
     if (!scope) return
     const language = await this.pickLanguage()
     if (!language) return
-    const request: NewComponentRequest = { name: choice.name, language, scope }
+    const request: NewComponentRequest = { name, language, scope }
     await this.bridge.invoke('components:create', request)
   }
 

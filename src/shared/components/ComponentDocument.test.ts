@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { ComponentDefinition } from './ComponentDefinition'
-import { callAt, checkDocument, completionContextAt, scanDocument } from './ComponentDocument'
+import {
+  callAt,
+  checkDocument,
+  completionContextAt,
+  hoverAt,
+  openingTagBefore,
+  scanDocument
+} from './ComponentDocument'
 import { ComponentSet } from './ComponentSet'
 
 const components = new ComponentSet([
@@ -80,5 +87,51 @@ describe('completionContextAt', () => {
     expect(completionContextAt('<Tag label="a ', 0)).toBeUndefined()
     expect(completionContextAt('<Tag label="a" />', 0)).toBeUndefined()
     expect(completionContextAt('<Tag label="a"> text ', 0)).toBeUndefined()
+  })
+})
+
+describe('hoverAt', () => {
+  const text = '<Box>\n<Tag label="x" other="y" />\n<Nope />\n</Box>'
+  const { calls } = scanDocument(text)
+  const hover = (marker: string, offset = 1): string | undefined => {
+    const found = hoverAt(calls, components, text.indexOf(marker) + offset)
+    if (!found) return undefined
+    const what = found.param
+      ? `${found.definition.name}.${found.param.name}`
+      : found.definition.name
+    return `${what} @ ${text.slice(found.from, found.to)}`
+  }
+
+  it("shows a known component over its tag's name", () => {
+    expect(hover('Tag')).toBe('Tag @ Tag')
+    expect(hover('Box')).toBe('Box @ Box')
+  })
+
+  it('shows a parameter over its attribute', () => {
+    expect(hover('label=', 7)).toBe('Tag.label @ label="x"')
+  })
+
+  it('shows nothing over unknown components or attributes, or elsewhere', () => {
+    expect(hover('Nope')).toBeUndefined()
+    expect(hover('other')).toBeUndefined()
+    expect(hover('</Box>', 3)).toBeUndefined()
+  })
+})
+
+describe('openingTagBefore', () => {
+  it('names the component whose opening tag the cursor ends', () => {
+    expect(openingTagBefore('Text <Callout')).toBe('Callout')
+    expect(openingTagBefore('<Callout title="a > b" type=tip compact ')).toBe('Callout')
+    expect(openingTagBefore('<Missing')).toBe('Missing')
+  })
+
+  it('gives nothing for a self-closing tag, HTML, a closing tag or prose', () => {
+    expect(openingTagBefore('<Callout /')).toBeUndefined()
+    expect(openingTagBefore('<Callout title=x/')).toBeUndefined()
+    expect(openingTagBefore('<details')).toBeUndefined()
+    expect(openingTagBefore('</Callout')).toBeUndefined()
+    expect(openingTagBefore('<Callout title="unfinished')).toBeUndefined()
+    expect(openingTagBefore('a < b')).toBeUndefined()
+    expect(openingTagBefore('no tag')).toBeUndefined()
   })
 })

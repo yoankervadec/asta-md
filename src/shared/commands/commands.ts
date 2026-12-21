@@ -58,6 +58,9 @@ export const Commands = defineCommands({
     category: 'Edit'
   },
 
+  // Fixes offered by diagnostics, such as "Create <Name>" on an unknown component.
+  quickFix: { id: 'editor.action.quickFix', title: 'Quick Fix...', category: 'Edit' },
+
   // Lines
   deleteLines: { id: 'editor.action.deleteLines', title: 'Delete Line', category: 'Edit' },
   moveLinesUp: { id: 'editor.action.moveLinesUpAction', title: 'Move Line Up', category: 'Edit' },

@@ -10,4 +10,6 @@ export interface ComponentProblem {
   readonly to: number
   /** The component the problem is about, when there is one. */
   readonly component?: string
+  /** What kind of problem it is, when something can fix it (the editor's quick fixes). */
+  readonly code?: 'unknownComponent'
 }

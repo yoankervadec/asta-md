@@ -135,6 +135,20 @@ export const editorTheme = EditorView.theme({
   },
   '.cm-tooltip-lint': { padding: '2px' },
   '.cm-diagnostic': { padding: '4px 8px', borderLeftWidth: '3px' },
+  '.cm-diagnosticAction': {
+    font: 'inherit',
+    backgroundColor: 'var(--accent)',
+    color: 'var(--background)',
+    borderRadius: '5px',
+    padding: '1px 8px',
+    marginLeft: '8px'
+  },
+  '.cm-component-hover': { padding: '6px 10px', maxWidth: '360px' },
+  '.cm-component-hover code': { fontFamily: 'var(--editor-font-family)' },
+  '.cm-component-hover__title': { fontWeight: '600' },
+  '.cm-component-hover__detail': { color: 'var(--muted)', fontWeight: 'normal' },
+  '.cm-component-hover__text': { marginTop: '4px' },
+  '.cm-component-hover__params': { margin: '4px 0 0', paddingLeft: '16px' },
 
   '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
   '.cm-searchMatch-selected': { backgroundColor: 'var(--match-selected)' },

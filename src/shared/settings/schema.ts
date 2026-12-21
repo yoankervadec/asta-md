@@ -83,6 +83,13 @@ export const settingsSchema = z.object({
     .describe(
       'Add the closing bracket when typing (, [, { or a backtick. Backspace between an empty pair deletes both.'
     ),
+  'editor.autoClosingTags': z
+    .boolean()
+    .default(true)
+    .describe(
+      'Typing > at the end of a component\'s opening tag (<Callout title="x">) adds its ' +
+        'closing tag (</Callout>) after the cursor. A self-closing tag (/>) gets none.'
+    ),
   'editor.showFoldingControls': z
     .enum(['mouseover', 'always', 'never'])
     .default('mouseover')
