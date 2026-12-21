@@ -83,6 +83,13 @@ export const settingsSchema = z.object({
     .describe(
       'Add the closing bracket when typing (, [, { or a backtick. Backspace between an empty pair deletes both.'
     ),
+  'editor.autoSurround': z
+    .enum(['languageDefined', 'never'])
+    .default('languageDefined')
+    .describe(
+      'Typing *, _, ~, a backtick, $, a bracket or a quote with text selected puts it on both ' +
+        'sides of the selection instead of replacing it. In code, only brackets and quotes.'
+    ),
   'editor.autoClosingTags': z
     .boolean()
     .default(true)

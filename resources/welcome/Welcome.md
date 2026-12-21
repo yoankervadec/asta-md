@@ -101,6 +101,12 @@ Select the word `apple` below and press **Cmd+D** three times, then type somethi
 
 apple, apple, apple, apple
 
+With text selected, typing `*`, `_`, `~`, a backtick, `$`, a bracket or a quote
+puts it on both sides instead of replacing the text, and the text stays selected:
+select `important` below and type `*` twice to make it bold.
+
+This is important.
+
 ### Lists
 
 At the start of a list item, **Tab** nests it and **Shift+Tab** brings it back. Put the

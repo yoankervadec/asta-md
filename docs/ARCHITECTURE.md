@@ -680,6 +680,12 @@ Windows port).
 
 - **Auto-closing brackets** (`editor.autoClosingBrackets`): `()`, `[]`, `{}` and
   backticks, not quotes, which fight with apostrophes in prose.
+- **Surrounding** (`editor.autoSurround`, `surround.ts`, Markdown only). Typing
+  `*`, `_`, `~`, a backtick, `$`, `<`, a bracket or a quote with text selected puts
+  it on both sides; the text stays selected, so `*` twice makes bold. An input
+  handler at high precedence, ahead of closeBrackets (which surrounds with its own
+  brackets only, and only when it is on). In code and front matter, brackets and
+  quotes only. With several cursors, all ranges or none (one empty range: none).
 - **Context menu.** `ContextMenuBuilder` (per OS) builds it from
   `webContents.on('context-menu')`. Passing the frame to `menu.popup` makes macOS
   add Writing Tools by itself, working on the selection. Spelling suggestions:

@@ -30,6 +30,7 @@ import { LinkAssist } from '../editor/LinkAssist'
 import { LinkFollower } from '../editor/LinkFollower'
 import { SectionTrail } from '../editor/SectionTrail'
 import { foldFrontMatter } from '../editor/frontMatter'
+import { autoSurround } from '../editor/surround'
 import { DocumentEnvironment } from '../environment/DocumentEnvironment'
 import { DocumentFormatter } from '../format/DocumentFormatter'
 import { ContextKeyService } from '../keybindings/ContextKeyService'
@@ -117,10 +118,11 @@ export class Workbench {
     this.images = new ImagePaster(bridge)
     this.linkAssist = new LinkAssist(bridge)
     this.richCopy = new RichCopy(bridge, this.settings, this.components)
-    // Components, link suggestions, images and rich text are for Markdown documents only.
+    // Components, surrounding, link suggestions, images and rich text: Markdown only.
     this.language = new EditorLanguage(initial.document.filePath, [
       this.componentAssist.extension(),
       autoCloseComponentTags(() => this.settings.current['editor.autoClosingTags']),
+      autoSurround(() => this.settings.current['editor.autoSurround'] !== 'never'),
       this.linkAssist.extension(),
       this.images.extension(),
       this.richCopy.extension()
