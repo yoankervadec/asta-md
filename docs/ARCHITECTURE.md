@@ -151,7 +151,7 @@ UI and UX work, one branch per phase, built in this order. Each phase is tested 
 `npm run dev` before it is merged. Delete this plan once it is done, moving lasting
 findings into the sections below.
 
-1. **Link suggestions.** After `](` (and in a reference definition), suggest files
+1. **Link suggestions.** Done (`editor/LinkAssist.ts`). After `](` (and in a reference definition), suggest files
    from the document's folder and below, by relative path, images too for `![](`;
    after `#`, the target's headings (the document's own for `](#`, another
    Markdown file's for `](file.md#`), with the same slugs as the preview
