@@ -4,7 +4,11 @@ import { Commands } from '@shared/commands/commands'
 import { DEFAULT_KEYBINDINGS } from '@shared/keybindings/defaults'
 import { KeybindingResolver } from '@shared/keybindings/KeybindingResolver'
 import type { PreviewBridge } from '@shared/ipc/bridge'
-import type { PageExportOptions, PreviewInitialState } from '@shared/ipc/contract'
+import type {
+  PageExportOptions,
+  PreviewAppearance,
+  PreviewInitialState
+} from '@shared/ipc/contract'
 import { parseLinkTarget } from '@shared/links/LinkTarget'
 import { slugify } from '@shared/markdown/headingSlug'
 import { DocumentResources } from '@shared/preview/DocumentResources'
@@ -65,7 +69,7 @@ export class PreviewPage {
     this.resources = new DocumentResources(initial.document.filePath)
     this.view.setEnvironment(initial.environment)
     this.userStyles = new UserStyleController(initial.styles)
-    this.setAccent(initial.accent)
+    this.setAppearance(initial.appearance)
     // An export is read in either scheme, or printed: its diagrams are drawn for white.
     if (initial.export) this.view.diagrams.setScheme('light')
     this.view.cursor.show(initial.cursor)
@@ -103,7 +107,7 @@ export class PreviewPage {
     })
     bridge.on('preview:environment', (name) => this.view.setEnvironment(name))
     bridge.on('preview:pinned', (pinned) => this.view.setPinned(pinned))
-    bridge.on('preview:accent', (accent) => this.setAccent(accent))
+    bridge.on('preview:appearance', (appearance) => this.setAppearance(appearance))
     bridge.on('preview:math', (math) => {
       if (math === this.math) return
       this.math = math
@@ -114,9 +118,11 @@ export class PreviewPage {
     if (initial.export) void this.export(bridge, initial, initial.export)
   }
 
-  /** workbench.accentColor, read by workbench.css as in the editor. */
-  private setAccent(accent: PreviewInitialState['accent']): void {
-    document.documentElement.dataset.accent = accent
+  /** Read by workbench.css as in the editor (AppearanceController). */
+  private setAppearance(appearance: PreviewAppearance): void {
+    const root = document.documentElement
+    root.dataset.accent = appearance.accent
+    root.style.setProperty('--ui-scale', String(appearance.uiScale))
   }
 
   /** An export page's one job: the document as a standalone page, back to main. */

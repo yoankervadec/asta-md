@@ -5,6 +5,7 @@ import type { PageExportOptions } from '@shared/ipc/contract'
 import type { Settings } from '@shared/settings/schema'
 import type { Platform } from '../platform/Platform'
 import type { DocumentWindow } from '../windows/DocumentWindow'
+import { previewAppearance } from '../windows/PreviewWindow'
 import { ExportPage } from './ExportPage'
 
 type Format = 'html' | 'pdf'
@@ -79,7 +80,7 @@ export class DocumentExporter {
       environment: environment.name,
       pinned: false,
       math: environment.settings['markdown.math.enabled'],
-      accent: environment.settings['workbench.accentColor'],
+      appearance: previewAppearance(environment.settings),
       export: options
     })
     this.pages.add(page)

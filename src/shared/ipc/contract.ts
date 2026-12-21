@@ -321,6 +321,14 @@ export interface PageExportOptions {
   readonly colorScheme: 'auto' | 'light'
 }
 
+/** What the preview's chrome takes from the settings, as the editor's does. */
+export interface PreviewAppearance {
+  /** workbench.accentColor. */
+  readonly accent: Settings['workbench.accentColor']
+  /** How much the bars are scaled with editor.fontSize (fontSize.ts). */
+  readonly uiScale: number
+}
+
 export interface PreviewInitialState {
   readonly os: OperatingSystem
   readonly document: DocumentInfo
@@ -339,8 +347,7 @@ export interface PreviewInitialState {
   readonly pinned: boolean
   /** `$...$` and `$$...$$` render as math (markdown.math.enabled). */
   readonly math: boolean
-  /** workbench.accentColor. */
-  readonly accent: Settings['workbench.accentColor']
+  readonly appearance: PreviewAppearance
   /**
    * Set for a hidden page that renders the document once, for export: it sends
    * the result back (`preview:exported`) once its code blocks are highlighted.
@@ -407,8 +414,8 @@ export interface PreviewEvents {
   'preview:pinned': (pinned: boolean) => void
   /** markdown.math.enabled, for this document, after any settings change. */
   'preview:math': (enabled: boolean) => void
-  /** workbench.accentColor, after any settings change. */
-  'preview:accent': (accent: Settings['workbench.accentColor']) => void
+  /** The window's look, after any settings change. */
+  'preview:appearance': (appearance: PreviewAppearance) => void
 }
 
 /** The preview answers no requests from main. */

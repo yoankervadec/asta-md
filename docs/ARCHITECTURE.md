@@ -756,7 +756,9 @@ The title bar and status bar share one colour (`--chrome`) that also runs down b
 sides in a thin strip (`--frame-inset`), so the page sits in the window as a card with
 rounded corners and a hairline border (`.editor-host`, and `.preview-window__scroller`
 in the preview; an export has no frame). With the status bar hidden, the strip closes
-under the card (`data-status-bar` on `.workbench`). The bars no longer draw an edge
+under the card (`data-status-bar` on `.workbench`), and the card's bottom corners,
+next to the window's own, are concentric with them: the window's radius
+(`--window-radius`, 16px on macOS 26) minus the strip. The bars no longer draw an edge
 of their own when text scrolls under them: the card's border is the edge.
 
 The status bar lines up with the text column (`--text-inset`: frame strip, card
@@ -770,8 +772,9 @@ document's folder: the title bar's tooltip has the path.
 
 **Accent colour.** `workbench.accentColor` (blue, purple, pink, red, orange, yellow,
 green, graphite: macOS's accents, light and dark) sets `data-accent` on the root
-(AppearanceController; the preview gets it from main, `preview:accent`, and an export
-keeps it). `--accent-soft` and `--selection` are mixed from `--accent`
+(AppearanceController; the preview gets it from main with `--ui-scale`, in
+`preview:appearance`, so its bars match the editor's at any `editor.fontSize`, and an
+export keeps it). `--accent-soft` and `--selection` are mixed from `--accent`
 (`color-mix`), so `--accent` alone in editor.css or preview.css gives any colour.
 
 ## User stylesheets

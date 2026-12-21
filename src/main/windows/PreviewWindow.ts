@@ -2,8 +2,11 @@ import { BrowserWindow, nativeTheme, screen } from 'electron'
 import { join } from 'node:path'
 import { Emitter, type Disposable } from '@shared/events/Emitter'
 import type { SourceScrollPosition } from '@shared/preview/ScrollMap'
+import { uiScale } from '@shared/settings/fontSize'
+import type { Settings } from '@shared/settings/schema'
 import type {
   DocumentInfo,
+  PreviewAppearance,
   PreviewEvents,
   PreviewInitialState,
   PreviewRequests,
@@ -12,7 +15,7 @@ import type {
 } from '@shared/ipc/contract'
 import type { WindowEnvironment } from '../environments/WindowEnvironment'
 import { RendererConnection } from '../ipc/RendererConnection'
-import type { Platform } from '../platform/Platform'
+import { TITLE_BAR_HEIGHT, type Platform } from '../platform/Platform'
 import type { AppWindow } from './AppWindow'
 import { keepPageInPlace, loadPage } from './pages'
 import { WindowPin } from './WindowPin'
@@ -98,9 +101,11 @@ export class PreviewWindow implements AppWindow {
         this.page.emit('preview:components', environment.components)
         this.page.emit('preview:environment', environment.name)
         this.page.emit('preview:math', environment.settings['markdown.math.enabled'])
-        this.page.emit('preview:accent', environment.settings['workbench.accentColor'])
+        this.page.emit('preview:appearance', previewAppearance(environment.settings))
+        this.applyTitleBarHeight()
       })
     )
+    this.applyTitleBarHeight()
     this.wireWindowEvents()
     loadPage(this.browserWindow, 'preview')
   }
@@ -118,9 +123,15 @@ export class PreviewWindow implements AppWindow {
       environment: environment.name,
       pinned: this.pin.pinned,
       math: environment.settings['markdown.math.enabled'],
-      accent: environment.settings['workbench.accentColor'],
+      appearance: previewAppearance(environment.settings),
       export: null
     }
+  }
+
+  /** As the editor's: taller with a bigger font, the window buttons centred in it. */
+  private applyTitleBarHeight(): void {
+    const scale = uiScale(this.deps.environment.settings['editor.fontSize'])
+    this.deps.platform.setTitleBarHeight(this.browserWindow, Math.round(TITLE_BAR_HEIGHT * scale))
   }
 
   focus(): void {
@@ -210,5 +221,13 @@ export class PreviewWindow implements AppWindow {
       this.didRequestTask.dispose()
     })
     keepPageInPlace(win.webContents)
+  }
+}
+
+/** The settings the preview's chrome follows, as the editor's (AppearanceController). */
+export function previewAppearance(settings: Settings): PreviewAppearance {
+  return {
+    accent: settings['workbench.accentColor'],
+    uiScale: uiScale(settings['editor.fontSize'])
   }
 }

@@ -50,6 +50,13 @@
      */
     --frame-inset: round(calc(5px * var(--ui-scale)), 1px);
     --frame-radius: calc(8px * var(--ui-scale));
+    /*
+     * The window's own corner radius, set per OS below. A card corner next to a
+     * window corner (the bottom ones, with no status bar between them) takes this
+     * minus the inset, so the two curves share a centre and the strip keeps its
+     * width round the corner. The window's radius does not follow --ui-scale.
+     */
+    --window-radius: var(--frame-radius);
 
     --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -136,6 +143,8 @@
   [data-os='mac'] {
     /* Traffic lights. */
     --title-bar-inset-start: 78px;
+    /* macOS 26 windows without a toolbar. */
+    --window-radius: 16px;
   }
 
   [data-os='windows'],
@@ -298,6 +307,15 @@
   [data-status-bar='false'] .editor-host,
   .preview-window__scroller {
     margin-bottom: var(--frame-inset);
+    /* Concentric with the window's corners (see --window-radius). */
+    border-bottom-left-radius: max(
+      var(--frame-radius),
+      calc(var(--window-radius) - var(--frame-inset))
+    );
+    border-bottom-right-radius: max(
+      var(--frame-radius),
+      calc(var(--window-radius) - var(--frame-inset))
+    );
   }
 
   /*
